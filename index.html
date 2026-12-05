@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recruited: The College Recruiting Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ============ MAIN MENU ============ -->
+    <section id="screen-menu" class="screen active">
+      <div class="logo-wall" id="logo-wall" aria-hidden="true"></div>
+      <div class="menu-shade"></div>
+      <div class="menu-content">
+        <div class="menu-kicker">Class of <span id="menu-class-year">2027</span> · 365 D1 Programs</div>
+        <h1 class="game-title">RECRUITED</h1>
+        <p class="game-tagline">Every Division I school wants you. Who gets your signature?</p>
+        <nav class="menu-buttons">
+          <button class="menu-btn primary" data-action="new">New Career</button>
+          <button class="menu-btn" data-action="continue" id="btn-continue">Continue</button>
+          <button class="menu-btn" data-action="load">Load Career</button>
+          <button class="menu-btn" data-action="directory">College Directory</button>
+          <button class="menu-btn" data-action="howto">How to Play</button>
+        </nav>
+        <div class="menu-continue-info" id="continue-info"></div>
+      </div>
+      <div class="ticker" aria-hidden="true"><div class="ticker-track" id="ticker-track"></div></div>
+    </section>
+
+    <!-- ============ CHARACTER BUILDER ============ -->
+    <section id="screen-builder" class="screen">
+      <header class="topbar">
+        <button class="back-btn" data-nav="menu">◀ Menu</button>
+        <h2 class="topbar-title">Create Your Recruit</h2>
+        <div class="topbar-spacer"></div>
+      </header>
+
+      <ol class="stepper" id="stepper"></ol>
+
+      <div class="builder-layout">
+        <form class="builder-main" id="builder-form" autocomplete="off" novalidate>
+
+          <!-- STEP 1: IDENTITY -->
+          <div class="step" data-step="0">
+            <h3 class="step-title">Identity</h3>
+            <div class="grid-2">
+              <label class="field">First name
+                <input type="text" name="firstName" maxlength="20" required placeholder="e.g. Marcus">
+              </label>
+              <label class="field">Last name
+                <input type="text" name="lastName" maxlength="24" required placeholder="e.g. Johnson">
+              </label>
+            </div>
+            <div class="field">Gender
+              <div class="toggle-group" id="gender-group">
+                <button type="button" class="toggle" data-value="M">Male</button>
+                <button type="button" class="toggle" data-value="F">Female</button>
+              </div>
+              <small class="hint">Decides which sports and teams (men's or women's) recruit you.</small>
+            </div>
+            <div class="grid-3">
+              <label class="field">Graduating class
+                <select name="classYear" id="class-year-select"></select>
+              </label>
+              <label class="field">Jersey number
+                <input type="number" name="jersey" min="0" max="99" placeholder="0–99">
+              </label>
+              <label class="field">Nickname <span class="opt">(optional)</span>
+                <input type="text" name="nickname" maxlength="20" placeholder="e.g. Flash">
+              </label>
+            </div>
+          </div>
+
+          <!-- STEP 2: ROOTS -->
+          <div class="step" data-step="1">
+            <h3 class="step-title">Roots</h3>
+            <h4 class="sub-title">High school</h4>
+            <div class="grid-3">
+              <label class="field">High school name
+                <input type="text" name="hsName" maxlength="40" required placeholder="e.g. Central High">
+              </label>
+              <label class="field">City
+                <input type="text" name="hsCity" maxlength="30" required placeholder="e.g. Dallas">
+              </label>
+              <label class="field">State
+                <select name="hsState" class="state-select" required></select>
+              </label>
+            </div>
+            <h4 class="sub-title">Where your parents are from</h4>
+            <div class="parent-row">
+              <label class="field">Parent 1 hometown
+                <input type="text" name="parent1City" maxlength="30" placeholder="City">
+              </label>
+              <label class="field">State / region
+                <select name="parent1State" class="state-select parent-state" data-intl="parent1Country" required></select>
+              </label>
+              <label class="field intl-field" data-for="parent1Country">Country
+                <input type="text" name="parent1Country" maxlength="30" placeholder="e.g. Nigeria">
+              </label>
+            </div>
+            <div class="parent-row">
+              <label class="field">Parent 2 hometown
+                <input type="text" name="parent2City" maxlength="30" placeholder="City">
+              </label>
+              <label class="field">State / region
+                <select name="parent2State" class="state-select parent-state" data-intl="parent2Country" required></select>
+              </label>
+              <label class="field intl-field" data-for="parent2Country">Country
+                <input type="text" name="parent2Country" maxlength="30" placeholder="e.g. Mexico">
+              </label>
+            </div>
+            <label class="field">Did a parent attend a D1 school? <span class="opt">(legacy bonus)</span>
+              <select name="legacy" id="legacy-select"></select>
+            </label>
+            <small class="hint">Schools near home and where your family is from will take more interest in you.</small>
+          </div>
+
+          <!-- STEP 3: ACADEMICS -->
+          <div class="step" data-step="2">
+            <h3 class="step-title">Academics</h3>
+            <div class="grid-2">
+              <label class="field">Intended major
+                <select name="major" class="major-select"></select>
+              </label>
+              <label class="field">Backup major
+                <select name="major2" class="major-select"></select>
+              </label>
+            </div>
+            <div class="callout" id="major-warning" hidden></div>
+            <p class="hint">Your GPA and SAT come from your academic attributes on the <b>Attributes</b> step. Every point you put into the classroom is a point you're not putting into the weight room.</p>
+          </div>
+
+          <!-- STEP 4: SPORTS -->
+          <div class="step" data-step="3">
+            <h3 class="step-title">Sports</h3>
+            <p class="hint">Choose up to <span id="max-sports"></span> sports. Star the one you most want to be recruited for.</p>
+            <div class="sport-grid" id="sport-grid"></div>
+            <div class="sport-details" id="sport-details"></div>
+          </div>
+
+          <!-- STEP 5: ATTRIBUTES -->
+          <div class="step" data-step="4">
+            <h3 class="step-title">Attributes</h3>
+            <div class="points-bar">
+              <div><span class="points-left" id="points-left">0</span> <span class="points-label">points left</span></div>
+              <div class="preset-buttons">
+                <button type="button" class="chip" data-preset="athlete">Pure Athlete</button>
+                <button type="button" class="chip" data-preset="scholar">Scholar</button>
+                <button type="button" class="chip" data-preset="balanced">Balanced</button>
+                <button type="button" class="chip" data-preset="random">Random</button>
+                <button type="button" class="chip ghost" data-preset="reset">Reset</button>
+              </div>
+            </div>
+            <p class="hint">One shared pool for body <i>and</i> brain. Each point costs 1 up to 70, 2 from 71–90, and 3 from 91–99.</p>
+            <div class="attr-columns">
+              <div class="attr-col">
+                <h4 class="sub-title">Athletic</h4>
+                <div id="attrs-athletic"></div>
+              </div>
+              <div class="attr-col">
+                <h4 class="sub-title">Academic</h4>
+                <div id="attrs-academic"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 6: REVIEW -->
+          <div class="step" data-step="5">
+            <h3 class="step-title">Review</h3>
+            <div id="review"></div>
+          </div>
+
+          <div class="step-errors" id="step-errors" role="alert"></div>
+          <div class="step-nav">
+            <button type="button" class="btn ghost" id="btn-prev">◀ Back</button>
+            <button type="button" class="btn primary" id="btn-next">Next ▶</button>
+          </div>
+        </form>
+
+        <aside class="player-card" id="player-card"></aside>
+      </div>
+    </section>
+
+    <!-- ============ CAREER HUB ============ -->
+    <section id="screen-hub" class="screen">
+      <header class="topbar">
+        <button class="back-btn" data-nav="menu">◀ Menu</button>
+        <h2 class="topbar-title">Recruiting Board</h2>
+        <div class="topbar-spacer"></div>
+      </header>
+      <div class="hub-layout">
+        <aside class="player-card" id="hub-card"></aside>
+        <div class="hub-main">
+          <h3 class="section-title">Early interest</h3>
+          <p class="hint" id="hub-sub"></p>
+          <div class="interest-list" id="interest-list"></div>
+          <div class="callout">Offers, visits and signing day are coming next. Your career is saved.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LOAD ============ -->
+    <section id="screen-load" class="screen">
+      <header class="topbar">
+        <button class="back-btn" data-nav="menu">◀ Menu</button>
+        <h2 class="topbar-title">Load Career</h2>
+        <div class="topbar-spacer"></div>
+      </header>
+      <div class="load-list" id="load-list"></div>
+    </section>
+
+    <!-- ============ DIRECTORY ============ -->
+    <section id="screen-directory" class="screen">
+      <header class="topbar">
+        <button class="back-btn" data-nav="menu">◀ Menu</button>
+        <h2 class="topbar-title">College Directory</h2>
+        <div class="topbar-spacer"><span id="dir-count"></span></div>
+      </header>
+      <div class="dir-filters">
+        <input type="search" id="dir-search" placeholder="Search schools, mascots, cities…">
+        <select id="dir-conf"></select>
+        <select id="dir-state"></select>
+      </div>
+      <div class="dir-grid" id="dir-grid"></div>
+    </section>
+
+    <!-- ============ HOW TO PLAY ============ -->
+    <section id="screen-howto" class="screen">
+      <header class="topbar">
+        <button class="back-btn" data-nav="menu">◀ Menu</button>
+        <h2 class="topbar-title">How to Play</h2>
+        <div class="topbar-spacer"></div>
+      </header>
+      <div class="howto">
+        <ol>
+          <li><b>Build your recruit.</b> Pick your name, hometown, family roots, major and sports.</li>
+          <li><b>Spend your points.</b> Athletic and academic attributes share one pool. A freak athlete with a 1.9 GPA? Go for it, but some schools won't be able to take you.</li>
+          <li><b>Get noticed.</b> Your star rating, location, family ties, legacy and grades decide which of the 365 D1 programs come calling.</li>
+          <li><b>Sign.</b> Weigh offers, take visits and pick your school (coming soon).</li>
+        </ol>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="modal" id="school-modal" hidden>
+    <div class="modal-box" id="school-modal-box"></div>
+  </div>
+
+  <script src="js/data/schools.js"></script>
+  <script src="js/data/options.js"></script>
+  <script src="js/ratings.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/menu.js"></script>
+  <script src="js/builder.js"></script>
+  <script src="js/hub.js"></script>
+  <script src="js/directory.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
