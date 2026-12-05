@@ -2,7 +2,7 @@
 window.CG = window.CG || {};
 
 CG.Storage = (function () {
-  const KEY = "collegegame.saves.v1";
+  const KEY = "collegegame.careers.v2";
 
   function readAll() {
     try {
@@ -13,7 +13,11 @@ CG.Storage = (function () {
   }
 
   function writeAll(saves) {
-    localStorage.setItem(KEY, JSON.stringify(saves));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(saves));
+    } catch (e) {
+      console.warn("Could not save career", e);
+    }
   }
 
   return {
@@ -21,22 +25,22 @@ CG.Storage = (function () {
       return readAll().sort((a, b) => b.updatedAt - a.updatedAt);
     },
     latest() {
-      return this.list()[0] || null;
+      return this.list().find((s) => !s.career.finished) || this.list()[0] || null;
     },
     get(id) {
       return readAll().find((s) => s.id === id) || null;
     },
-    save(player) {
+    save(career) {
       const saves = readAll();
       const now = Date.now();
-      let entry = saves.find((s) => s.id === player.saveId);
+      let entry = saves.find((s) => s.id === career.saveId);
       if (!entry) {
         entry = { id: "save_" + now.toString(36) + Math.random().toString(36).slice(2, 6), createdAt: now };
         saves.push(entry);
-        player.saveId = entry.id;
+        career.saveId = entry.id;
       }
       entry.updatedAt = now;
-      entry.player = JSON.parse(JSON.stringify(player));
+      entry.career = career;
       writeAll(saves);
       return entry;
     },

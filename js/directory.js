@@ -1,18 +1,20 @@
-// College directory: browse every D1 school and its logo.
+// College directory: browse every D1 school, its sports and admissions numbers.
 window.CG = window.CG || {};
 
 CG.Directory = (function () {
   let built = false;
+  let backTo = "menu";
   const $ = (id) => document.getElementById(id);
+  const esc = (s) => CG.UI.esc(s);
 
   function setupFilters() {
     const confs = [...new Set(window.SCHOOLS.map((s) => s.confShort))].sort();
-    $("dir-conf").innerHTML = `<option value="">All conferences</option>` +
-      confs.map((c) => `<option>${CG.UI.esc(c)}</option>`).join("");
+    $("dir-conf").innerHTML = `<option value="">All conferences</option>` + confs.map((c) => `<option>${esc(c)}</option>`).join("");
     const states = [...new Set(window.SCHOOLS.map((s) => s.state))].sort();
-    $("dir-state").innerHTML = `<option value="">All states</option>` +
-      states.map((c) => `<option value="${c}">${CG.UI.esc(CG.stateName(c))}</option>`).join("");
-    ["dir-search", "dir-conf", "dir-state"].forEach((id) => $(id).addEventListener("input", render));
+    $("dir-state").innerHTML = `<option value="">All states</option>` + states.map((c) => `<option value="${c}">${esc(CG.stateName(c))}</option>`).join("");
+    $("dir-sport").innerHTML = `<option value="">Any sport</option>` + Object.entries(CG.SPORTS).flatMap(([k, s]) =>
+      s.genders.map((g) => `<option value="${k}:${g}">${g === "M" ? "Men's" : "Women's"} ${esc(s.name)}</option>`)).join("");
+    ["dir-search", "dir-conf", "dir-state", "dir-sport"].forEach((id) => $(id).addEventListener("input", render));
   }
 
   function buildGrid() {
@@ -24,15 +26,8 @@ CG.Directory = (function () {
       tile.dataset.id = s.id;
       tile.style.setProperty("--team", s.color);
       tile.appendChild(CG.UI.logo(s, 88));
-      const label = document.createElement("div");
-      label.className = "dir-name";
-      label.textContent = s.name;
-      tile.appendChild(label);
-      const meta = document.createElement("div");
-      meta.className = "dir-meta";
-      meta.textContent = s.confShort;
-      tile.appendChild(meta);
-      tile._search = `${s.name} ${s.mascot} ${s.city} ${s.abbr} ${s.conference}`.toLowerCase();
+      tile.insertAdjacentHTML("beforeend", `<div class="dir-name">${esc(s.name)}</div><div class="dir-meta">${esc(s.confShort)}${s.footballLevel ? " · " + s.footballLevel : ""}</div>`);
+      tile._search = `${s.name} ${s.fullName || ""} ${s.mascot} ${s.city} ${s.abbr} ${s.conference} ${CG.stateName(s.state)}`.toLowerCase();
       grid.appendChild(tile);
     });
     grid.addEventListener("click", (e) => {
@@ -45,52 +40,86 @@ CG.Directory = (function () {
     const q = $("dir-search").value.trim().toLowerCase();
     const conf = $("dir-conf").value;
     const state = $("dir-state").value;
+    const [sport, g] = ($("dir-sport").value || ":").split(":");
     let shown = 0;
     $("dir-grid").querySelectorAll(".dir-tile").forEach((tile) => {
       const s = CG.UI.schoolById(tile.dataset.id);
-      const ok = (!q || tile._search.includes(q)) && (!conf || s.confShort === conf) && (!state || s.state === state);
+      const ok = (!q || tile._search.includes(q)) && (!conf || s.confShort === conf) && (!state || s.state === state) &&
+        (!sport || CG.Recruiting.sponsors(s, sport, g));
       tile.hidden = !ok;
       if (ok) shown++;
     });
     $("dir-count").textContent = `${shown} of ${window.SCHOOLS.length} schools`;
   }
 
-  function openSchool(s) {
-    const modal = $("school-modal");
-    const box = $("school-modal-box");
-    box.innerHTML = "";
-    box.style.setProperty("--team", s.color);
-    box.style.setProperty("--team-alt", s.altColor);
-    const head = document.createElement("div");
-    head.className = "modal-head";
-    head.appendChild(CG.UI.logo(s, 120));
-    const title = document.createElement("div");
-    title.innerHTML = `<div class="modal-name">${CG.UI.esc(s.name)}</div><div class="modal-mascot">${CG.UI.esc(s.mascot)}</div>`;
-    head.appendChild(title);
-    box.appendChild(head);
-    const body = document.createElement("dl");
-    body.className = "modal-facts";
-    body.innerHTML = `
-      <dt>Conference</dt><dd>${CG.UI.esc(s.conference)}</dd>
-      <dt>Location</dt><dd>${CG.UI.esc(s.city)}, ${CG.UI.esc(CG.stateName(s.state))}</dd>
-      <dt>Colors</dt><dd><span class="swatch" style="background:${s.color}"></span><span class="swatch" style="background:${s.altColor}"></span></dd>`;
-    box.appendChild(body);
-    const close = document.createElement("button");
-    close.className = "btn primary";
-    close.textContent = "Close";
-    close.onclick = () => (modal.hidden = true);
-    box.appendChild(close);
-    modal.hidden = false;
+  const pct = (v) => (v == null ? "—" : Math.round(v * 100) + "%");
+
+  function sportsChips(s, g) {
+    const t = (s.teams && s.teams[g]) || {};
+    const keys = Object.keys(CG.SPORTS).filter((k) => t[k]);
+    if (!keys.length) return `<span class="muted">None</span>`;
+    return keys.map((k) => `<span class="sport-chip" title="Program strength ${t[k][0]}${t[k][1] ? ` · roster ${t[k][1]}` : ""}">${CG.SPORTS[k].icon} ${esc(CG.SPORTS[k].name)}${k === "football" && s.footballLevel ? ` (${s.footballLevel})` : ""}</span>`).join("");
+  }
+
+  // School detail. onChange is called after the Top 25 changes.
+  function openSchool(s, onChange) {
+    const c = CG.Game.get();
+    const inCareer = c && !c.finished && CG.UI.currentScreen() === "career";
+    let you = "";
+    if (inCareer) {
+      const chance = CG.Academics.chance(c, s, { plan: "RD", major: c.player.major });
+      const cat = CG.Academics.category(chance);
+      const cost = CG.Academics.cost(c, s);
+      const rows = [];
+      for (const sp of c.player.sports) {
+        if (!CG.Recruiting.sponsors(s, sp.sport, c.player.gender)) { rows.push(`<li>${CG.SPORTS[sp.sport].icon} No ${c.player.gender === "M" ? "men's" : "women's"} ${esc(CG.SPORTS[sp.sport].name.toLowerCase())} team</li>`); continue; }
+        const i = Math.round((c.interest[sp.sport] || {})[s.id] || 0);
+        const f = CG.Recruiting.fit(c, s, sp.sport);
+        const floor = CG.Recruiting.academicFloor(s);
+        rows.push(`<li>${CG.SPORTS[sp.sport].icon} ${esc(CG.SPORTS[sp.sport].name)}: interest <b>${i}</b>, program strength ${CG.Recruiting.strength(s, sp.sport, c.player.gender)}, you're ${f >= 0 ? "good enough to start here" : f >= -6 ? "close to their level" : "below their level"}${floor.gpa ? ` · recruits need ~${floor.gpa.toFixed(1)} GPA / ${floor.sat} SAT` : ""}</li>`);
+      }
+      const on = c.board.includes(s.id);
+      you = `<div class="you-box"><h4>You and ${esc(s.name)}</h4><ul class="plain">${rows.join("")}
+        <li>🎓 Admission odds (regular decision): <b>${Math.round(chance * 100)}%</b> · ${cat.label}</li>
+        <li>💵 Estimated cost: ${CG.fmtMoney(cost.sticker)}/yr sticker${cost.athletic ? `, ${CG.fmtMoney(cost.athletic)} athletic aid` : ""}${cost.merit ? `, ${CG.fmtMoney(cost.merit)} merit aid` : ""} → <b>${CG.fmtMoney(cost.net)}/yr</b> ${cost.inState ? "(in-state)" : ""}</li></ul>
+        <button class="btn ${on ? "ghost" : "primary"}" id="toggle-board">${on ? "Remove from Top 25" : "Add to Top 25"}</button></div>`;
+    }
+    const sat = s.sat25 && s.sat75 ? `${s.sat25}–${s.sat75}` : s.satAvg ? `~${s.satAvg}` : "Test-optional / n/a";
+    const html = `
+      <div class="modal-head">${CG.UI.logoHTML(s, 110)}<div><div class="modal-name">${esc(s.name)}</div><div class="modal-mascot">${esc(s.mascot)} · ${esc(s.fullName || "")}</div></div></div>
+      <div class="facts-grid">
+        <div><small>Conference</small><b>${esc(s.conference)}</b></div>
+        <div><small>Location</small><b>${esc(s.city)}, ${esc(CG.stateName(s.state))}</b></div>
+        <div><small>Type</small><b>${s.public ? "Public" : "Private"}</b></div>
+        <div><small>Undergrads</small><b>${s.enrollment ? s.enrollment.toLocaleString() : "—"}</b></div>
+        <div><small>Admit rate</small><b>${pct(s.admitRate)}</b></div>
+        <div><small>SAT (25th–75th)</small><b>${sat}</b></div>
+        <div><small>Tuition</small><b>${s.public ? `${CG.fmtMoney(s.tuitionIn)} in / ${CG.fmtMoney(s.tuitionOut)} out` : CG.fmtMoney(s.tuitionOut)}</b></div>
+        <div><small>Graduation rate</small><b>${pct(s.gradRate)}</b></div>
+        <div><small>Median earnings (10 yr)</small><b>${CG.fmtMoney(s.earnings)}</b></div>
+        <div><small>Colors</small><b><span class="swatch" style="background:${s.color}"></span><span class="swatch" style="background:${s.altColor}"></span></b></div>
+      </div>
+      <h4 class="sub-title">Men's sports</h4><div class="chip-wrap">${sportsChips(s, "M")}</div>
+      <h4 class="sub-title">Women's sports</h4><div class="chip-wrap">${sportsChips(s, "F")}</div>
+      ${you}
+      <div class="modal-actions"><button class="btn ghost" data-close>Close</button></div>`;
+    const box = CG.UI.modal(html, { className: "school", team: s.color });
+    const t = box.querySelector("#toggle-board");
+    if (t) t.addEventListener("click", () => {
+      if (!CG.Game.toggleBoard(s.id)) { alert("Your Top 25 is full. Remove a school first."); return; }
+      if (onChange) onChange();
+      openSchool(s, onChange);
+    });
   }
 
   function init() {
-    CG.UI.onShow("directory", () => {
+    CG.UI.onShow("directory", (arg, prev) => {
+      backTo = prev === "career" ? "career" : "menu";
       if (!built) { setupFilters(); buildGrid(); built = true; }
       render();
     });
-    $("school-modal").addEventListener("click", (e) => { if (e.target.id === "school-modal") e.target.hidden = true; });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("school-modal").hidden = true; });
+    $("dir-back").addEventListener("click", () => CG.UI.show(backTo));
   }
 
-  return { init };
+  return { init, openSchool };
 })();

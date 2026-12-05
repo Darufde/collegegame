@@ -38,8 +38,9 @@ const norm = (v) => (v - CG.ATTR_MIN) / (CG.ATTR_MAX - CG.ATTR_MIN); // 0..1
 CG.academics = function (a) {
   const gpaScore = 0.35 * a.std + 0.25 * a.iq + 0.15 * a.wrt + 0.125 * a.mth + 0.125 * a.sci;
   const satScore = 0.35 * a.tst + 0.25 * a.mth + 0.2 * a.wrt + 0.2 * a.iq;
-  const gpa = Math.min(4.0, 0.8 + 3.2 * norm(gpaScore));
-  const sat = Math.round((400 + 1200 * norm(satScore)) / 10) * 10;
+  // Curves: all-20s is a ~1.2 GPA / ~400 SAT, mid-60s is ~3.1 / ~1150, all-99s is 4.0 / 1600.
+  const gpa = Math.min(4.0, 1.2 + 2.8 * Math.pow(norm(gpaScore), 0.7));
+  const sat = Math.round((400 + 1200 * Math.pow(norm(satScore), 0.8)) / 10) * 10;
   const act = Math.max(1, Math.min(36, Math.round(1 + 35 * norm(satScore))));
   const overall = Math.round(Object.keys(CG.ATTRS.academic).reduce((s, k) => s + a[k], 0) / 6);
   let label;
@@ -75,47 +76,12 @@ CG.starString = function (n) {
   return "★".repeat(n) + "☆".repeat(5 - n);
 };
 
-// Small deterministic hash so a player always gets the same "random" interest.
-function hash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return (h >>> 0) / 4294967295;
-}
-
-CG.confTier = function (school) {
-  if (CG.POWER_CONFS.includes(school.confShort)) return 4;
-  if (CG.HIGH_MAJOR_CONFS.includes(school.confShort)) return 3;
-  return 2;
+// Recruiting-service style national ranking for a sport rating (lower is better).
+CG.nationalRank = function (rating) {
+  return Math.max(1, Math.round(2000 * Math.exp(-(rating - 50) / 9)));
 };
 
-// Early recruiting interest: who's watching you before your career starts.
-CG.earlyInterest = function (p, limit) {
-  const primary = p.sports.find((s) => s.primary) || p.sports[0];
-  if (!primary) return [];
-  const rating = CG.sportRating(p.attrs, primary.sport);
-  const stars = CG.stars(rating);
-  const acad = CG.academics(p.attrs);
-  const needStars = { 4: 4, 3: 3, 2: 1 };
-
-  return window.SCHOOLS.map((s) => {
-    const tier = CG.confTier(s);
-    let score = 45;
-    const reasons = [];
-    const short = needStars[tier] - stars;
-    if (short > 0) score -= 22 * short;
-    else score -= 4 * Math.max(0, -short - 1);
-    if (s.state === p.hsState) { score += 18; reasons.push("In-state"); }
-    if (s.state === p.parent1State || s.state === p.parent2State) { score += 8; reasons.push("Family ties"); }
-    if (p.legacy && p.legacy === s.id) { score += 25; reasons.push("Legacy"); }
-    if (CG.ACADEMIC_CONFS.includes(s.confShort)) {
-      if (acad.gpa >= 3.6 && acad.sat >= 1400) { score += 15; reasons.push("Academic fit"); }
-      else score -= 60;
-    }
-    if (!acad.eligible) score -= 25;
-    score += hash(p.firstName + p.lastName + s.id) * 20;
-    if (tier === 4 && stars >= 4) reasons.push("Power program");
-    return { school: s, score: Math.max(0, Math.min(99, Math.round(score))), reasons, sport: primary.sport };
-  })
-    .sort((x, y) => y.score - x.score)
-    .slice(0, limit || 8);
+CG.fmtMoney = function (n) {
+  if (n == null) return "—";
+  return "$" + Math.round(n).toLocaleString();
 };

@@ -6,8 +6,11 @@
   <title>Recruited: The College Recruiting Game</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Mrs+Saint+Delafield&family=Caveat:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="css/ceremony.css">
+  <link rel="stylesheet" href="css/signing-day.css">
 </head>
 <body>
   <div id="app">
@@ -17,7 +20,7 @@
       <div class="logo-wall" id="logo-wall" aria-hidden="true"></div>
       <div class="menu-shade"></div>
       <div class="menu-content">
-        <div class="menu-kicker">Class of <span id="menu-class-year">2027</span> · 365 D1 Programs</div>
+        <div class="menu-kicker">Class of <span id="menu-class-year">2028</span> · <span id="menu-school-count">365</span> D1 Schools</div>
         <h1 class="game-title">RECRUITED</h1>
         <p class="game-tagline">Every Division I school wants you. Who gets your signature?</p>
         <nav class="menu-buttons">
@@ -48,6 +51,7 @@
           <!-- STEP 1: IDENTITY -->
           <div class="step" data-step="0">
             <h3 class="step-title">Identity</h3>
+            <p class="hint">You're a rising <b>junior</b>, class of <span class="class-year"></span>. The next two years decide where you go to college.</p>
             <div class="grid-2">
               <label class="field">First name
                 <input type="text" name="firstName" maxlength="20" required placeholder="e.g. Marcus">
@@ -63,10 +67,7 @@
               </div>
               <small class="hint">Decides which sports and teams (men's or women's) recruit you.</small>
             </div>
-            <div class="grid-3">
-              <label class="field">Graduating class
-                <select name="classYear" id="class-year-select"></select>
-              </label>
+            <div class="grid-2">
               <label class="field">Jersey number
                 <input type="number" name="jersey" min="0" max="99" placeholder="0–99">
               </label>
@@ -81,43 +82,43 @@
             <h3 class="step-title">Roots</h3>
             <h4 class="sub-title">High school</h4>
             <div class="grid-3">
-              <label class="field">High school name
-                <input type="text" name="hsName" maxlength="40" required placeholder="e.g. Central High">
+              <label class="field">State
+                <select name="hsState" class="state-select" data-city="hsCity" required></select>
               </label>
               <label class="field">City
-                <input type="text" name="hsCity" maxlength="30" required placeholder="e.g. Dallas">
+                <select name="hsCity" class="city-select" required></select>
               </label>
-              <label class="field">State
-                <select name="hsState" class="state-select" required></select>
+              <label class="field">High school name
+                <input type="text" name="hsName" maxlength="40" required placeholder="e.g. Central High">
               </label>
             </div>
             <h4 class="sub-title">Where your parents are from</h4>
             <div class="parent-row">
-              <label class="field">Parent 1 hometown
-                <input type="text" name="parent1City" maxlength="30" placeholder="City">
+              <label class="field">Parent 1: state / region
+                <select name="parent1State" class="state-select parent-state" data-city="parent1City" data-intl="parent1Country" required></select>
               </label>
-              <label class="field">State / region
-                <select name="parent1State" class="state-select parent-state" data-intl="parent1Country" required></select>
+              <label class="field city-field" data-for="parent1City">Hometown
+                <select name="parent1City" class="city-select"></select>
               </label>
               <label class="field intl-field" data-for="parent1Country">Country
-                <input type="text" name="parent1Country" maxlength="30" placeholder="e.g. Nigeria">
+                <select name="parent1Country" class="country-select"></select>
               </label>
             </div>
             <div class="parent-row">
-              <label class="field">Parent 2 hometown
-                <input type="text" name="parent2City" maxlength="30" placeholder="City">
+              <label class="field">Parent 2: state / region
+                <select name="parent2State" class="state-select parent-state" data-city="parent2City" data-intl="parent2Country"></select>
               </label>
-              <label class="field">State / region
-                <select name="parent2State" class="state-select parent-state" data-intl="parent2Country" required></select>
+              <label class="field city-field" data-for="parent2City">Hometown
+                <select name="parent2City" class="city-select"></select>
               </label>
               <label class="field intl-field" data-for="parent2Country">Country
-                <input type="text" name="parent2Country" maxlength="30" placeholder="e.g. Mexico">
+                <select name="parent2Country" class="country-select"></select>
               </label>
             </div>
             <label class="field">Did a parent attend a D1 school? <span class="opt">(legacy bonus)</span>
               <select name="legacy" id="legacy-select"></select>
             </label>
-            <small class="hint">Schools near home and where your family is from will take more interest in you.</small>
+            <small class="hint">Schools near home and where your family is from take more interest in you. Legacies get a boost in admissions.</small>
           </div>
 
           <!-- STEP 3: ACADEMICS -->
@@ -132,15 +133,21 @@
               </label>
             </div>
             <div class="callout" id="major-warning" hidden></div>
-            <p class="hint">Your GPA and SAT come from your academic attributes on the <b>Attributes</b> step. Every point you put into the classroom is a point you're not putting into the weight room.</p>
+            <p class="hint">Your GPA and projected SAT come from your academic attributes on the <b>Attributes</b> step. Every point you put into the classroom is a point you're not putting into the weight room.</p>
           </div>
 
           <!-- STEP 4: SPORTS -->
           <div class="step" data-step="3">
             <h3 class="step-title">Sports</h3>
-            <p class="hint">Choose up to <span id="max-sports"></span> sports. Star the one you most want to be recruited for.</p>
-            <div class="sport-grid" id="sport-grid"></div>
-            <div class="sport-details" id="sport-details"></div>
+            <label class="route-toggle">
+              <input type="checkbox" id="academic-route">
+              <span><b>No sports: academic route.</b> Skip recruiting. Get into college on grades, test scores and applications.</span>
+            </label>
+            <div id="sports-picker">
+              <p class="hint">Choose up to <span id="max-sports"></span> sports. Star the one you most want to be recruited for.</p>
+              <div class="sport-grid" id="sport-grid"></div>
+              <div class="sport-details" id="sport-details"></div>
+            </div>
           </div>
 
           <!-- STEP 5: ATTRIBUTES -->
@@ -156,7 +163,7 @@
                 <button type="button" class="chip ghost" data-preset="reset">Reset</button>
               </div>
             </div>
-            <p class="hint">One shared pool for body <i>and</i> brain. Each point costs 1 up to 70, 2 from 71–90, and 3 from 91–99.</p>
+            <p class="hint">One shared pool for body <i>and</i> brain. Each point costs 1 up to 70, 2 from 71–90, and 3 from 91–99. You can keep improving during the game by training and studying.</p>
             <div class="attr-columns">
               <div class="attr-col">
                 <h4 class="sub-title">Athletic</h4>
@@ -186,22 +193,49 @@
       </div>
     </section>
 
-    <!-- ============ CAREER HUB ============ -->
-    <section id="screen-hub" class="screen">
-      <header class="topbar">
+    <!-- ============ CAREER ============ -->
+    <section id="screen-career" class="screen">
+      <header class="topbar career-topbar">
         <button class="back-btn" data-nav="menu">◀ Menu</button>
-        <h2 class="topbar-title">Recruiting Board</h2>
+        <div class="date-block">
+          <div class="date-month" id="c-month"></div>
+          <div class="date-grade" id="c-grade"></div>
+        </div>
+        <div class="status-chips" id="c-status"></div>
+      </header>
+      <nav class="tabs" id="c-tabs">
+        <button data-tab="home" class="on">This Month</button>
+        <button data-tab="board">Top 25</button>
+        <button data-tab="offers">Offers <span class="badge" id="badge-offers"></span></button>
+        <button data-tab="season">Stats</button>
+        <button data-tab="counselor">Counselor <span class="badge" id="badge-counselor"></span></button>
+        <button data-tab="inbox">Inbox <span class="badge" id="badge-inbox"></span></button>
+      </nav>
+      <div class="tab-pane on" data-pane="home" id="pane-home"></div>
+      <div class="tab-pane" data-pane="board" id="pane-board"></div>
+      <div class="tab-pane" data-pane="offers" id="pane-offers"></div>
+      <div class="tab-pane" data-pane="season" id="pane-season"></div>
+      <div class="tab-pane" data-pane="counselor" id="pane-counselor"></div>
+      <div class="tab-pane" data-pane="inbox" id="pane-inbox"></div>
+    </section>
+
+    <!-- ============ SIGNING DAY ============ -->
+    <section id="screen-signing" class="screen">
+      <div class="ceremony" id="ceremony"></div>
+    </section>
+
+    <!-- ============ DECISION DAY ============ -->
+    <section id="screen-decision" class="screen">
+      <header class="topbar">
+        <h2 class="topbar-title">Decision Day · May 1</h2>
         <div class="topbar-spacer"></div>
       </header>
-      <div class="hub-layout">
-        <aside class="player-card" id="hub-card"></aside>
-        <div class="hub-main">
-          <h3 class="section-title">Early interest</h3>
-          <p class="hint" id="hub-sub"></p>
-          <div class="interest-list" id="interest-list"></div>
-          <div class="callout">Offers, visits and signing day are coming next. Your career is saved.</div>
-        </div>
-      </div>
+      <div class="decision" id="decision"></div>
+    </section>
+
+    <!-- ============ FINAL ============ -->
+    <section id="screen-final" class="screen">
+      <div class="final" id="final"></div>
     </section>
 
     <!-- ============ LOAD ============ -->
@@ -217,7 +251,7 @@
     <!-- ============ DIRECTORY ============ -->
     <section id="screen-directory" class="screen">
       <header class="topbar">
-        <button class="back-btn" data-nav="menu">◀ Menu</button>
+        <button class="back-btn" id="dir-back">◀ Back</button>
         <h2 class="topbar-title">College Directory</h2>
         <div class="topbar-spacer"><span id="dir-count"></span></div>
       </header>
@@ -225,6 +259,7 @@
         <input type="search" id="dir-search" placeholder="Search schools, mascots, cities…">
         <select id="dir-conf"></select>
         <select id="dir-state"></select>
+        <select id="dir-sport"></select>
       </div>
       <div class="dir-grid" id="dir-grid"></div>
     </section>
@@ -238,29 +273,44 @@
       </header>
       <div class="howto">
         <ol>
-          <li><b>Build your recruit.</b> Pick your name, hometown, family roots, major and sports.</li>
-          <li><b>Spend your points.</b> Athletic and academic attributes share one pool. A freak athlete with a 1.9 GPA? Go for it, but some schools won't be able to take you.</li>
-          <li><b>Get noticed.</b> Your star rating, location, family ties, legacy and grades decide which of the 365 D1 programs come calling.</li>
-          <li><b>Sign.</b> Weigh offers, take visits and pick your school (coming soon).</li>
+          <li><b>Build your recruit.</b> Name, hometown, family roots, major and sports. Or skip sports entirely and take the academic route.</li>
+          <li><b>Spend your points.</b> Athletic and academic attributes share one pool. A freak athlete with a 1.9 GPA? Go for it, but selective schools can't take you and offers get pulled if your grades tank.</li>
+          <li><b>Play it month by month.</b> You start in August of junior year. Each month pick your actions (train, study, take the SAT, camps, visits, highlight film, essays) and then sim the month. Your sport plays its real high school season.</li>
+          <li><b>Build your Top 25.</b> These are the schools you're looking at. Coaches on your board hear more about you. Only schools that actually sponsor your sport (for your gender) can recruit you for it.</li>
+          <li><b>Offers, commits and signing day.</b> Commit any time you have an offer. Sign during the early signing period (November, or December for football) or on National Signing Day in February.</li>
+          <li><b>Apply to college.</b> Senior fall your counselor helps you pick schools: safeties, targets and reaches. Choose Early Decision, Early Action or Regular Decision and a major for each.</li>
+          <li><b>Decision Day.</b> May 1: compare your acceptances, scholarships and cost, then pick your school.</li>
         </ol>
       </div>
     </section>
 
   </div>
 
-  <div class="modal" id="school-modal" hidden>
-    <div class="modal-box" id="school-modal-box"></div>
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box" id="modal-box"></div>
   </div>
 
   <script src="js/data/schools.js"></script>
+  <script src="js/data/cities.js"></script>
   <script src="js/data/options.js"></script>
   <script src="js/ratings.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/game/season.js"></script>
+  <script src="js/game/recruiting.js"></script>
+  <script src="js/game/academics.js"></script>
+  <script src="js/game/career.js"></script>
   <script src="js/menu.js"></script>
   <script src="js/builder.js"></script>
-  <script src="js/hub.js"></script>
   <script src="js/directory.js"></script>
+  <script src="js/screens/game.js"></script>
+  <script src="js/screens/home.js"></script>
+  <script src="js/screens/board.js"></script>
+  <script src="js/screens/offers.js"></script>
+  <script src="js/screens/stats.js"></script>
+  <script src="js/screens/counselor.js"></script>
+  <script src="js/screens/signing-day.js"></script>
+  <script src="js/screens/ceremony.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

@@ -11,12 +11,12 @@ CG.Builder = (function () {
 
   function newPlayer() {
     return {
-      firstName: "", lastName: "", gender: "", classYear: CG.CLASS_YEARS[0], jersey: "", nickname: "",
+      firstName: "", lastName: "", gender: "", jersey: "", nickname: "",
       hsName: "", hsCity: "", hsState: "",
       parent1City: "", parent1State: "", parent1Country: "",
       parent2City: "", parent2State: "", parent2Country: "",
       legacy: "", major: "Undecided", major2: "Undecided",
-      sports: [],
+      sports: [], academicRoute: false,
       attrs: CG.defaultAttrs()
     };
   }
@@ -32,18 +32,30 @@ CG.Builder = (function () {
         stateOpts +
         (isParent ? `<option value="${CG.OUTSIDE_US}">Outside the U.S.</option>` : "");
     });
+    form().querySelectorAll(".country-select").forEach((sel) => {
+      sel.innerHTML = `<option value="">Choose…</option>` + CG.COUNTRIES.map((c) => `<option>${c}</option>`).join("");
+    });
+    document.querySelectorAll(".class-year").forEach((e) => (e.textContent = CG.CLASS_YEAR));
 
-    $("class-year-select").innerHTML = CG.CLASS_YEARS.map((y) => `<option value="${y}">${y}</option>`).join("");
-
-    const majorOpts = CG.MAJORS.map((g) =>
-      `<optgroup label="${g.group}">${g.items.map(([n]) => `<option>${n}</option>`).join("")}</optgroup>`
-    ).join("");
+    const majorOpts = CG.majorOptions();
     form().querySelectorAll(".major-select").forEach((s) => (s.innerHTML = majorOpts));
 
     $("legacy-select").innerHTML = `<option value="">No</option>` +
       window.SCHOOLS.map((s) => `<option value="${s.id}">${CG.UI.esc(s.name)} (${CG.UI.esc(s.mascot)})</option>`).join("");
 
     $("max-sports").textContent = CG.MAX_SPORTS;
+  }
+
+  // Fill a city <select> with the 25 biggest cities in the chosen state.
+  function fillCities(stateSel) {
+    const citySel = form().elements[stateSel.dataset.city];
+    if (!citySel) return;
+    const list = window.CITIES[stateSel.value] || [];
+    citySel.innerHTML = list.length ? list.map((c) => `<option>${CG.UI.esc(c)}</option>`).join("") : `<option value="">—</option>`;
+    citySel.disabled = !list.length;
+    const keep = list.includes(p[citySel.name]) ? p[citySel.name] : (list[0] || "");
+    citySel.value = keep;
+    p[citySel.name] = keep;
   }
 
   // ---------- stepper ----------
@@ -62,7 +74,7 @@ CG.Builder = (function () {
       s.classList.toggle("active", Number(s.dataset.step) === i)
     );
     $("btn-prev").style.visibility = i === 0 ? "hidden" : "visible";
-    $("btn-next").textContent = i === STEPS.length - 1 ? (p.saveId ? "Save Changes ✔" : "Start Career ✔") : "Next ▶";
+    $("btn-next").textContent = i === STEPS.length - 1 ? "Start Junior Year ✔" : "Next ▶";
     $("step-errors").textContent = "";
     if (i === 3) renderSports();
     if (i === 4) renderAttrs();
@@ -74,8 +86,10 @@ CG.Builder = (function () {
   function loadForm() {
     const f = form();
     for (const el of f.elements) {
-      if (el.name && el.name in p) el.value = p[el.name];
+      if (el.name && el.name in p && !el.classList.contains("city-select")) el.value = p[el.name];
     }
+    f.querySelectorAll(".state-select").forEach(fillCities);
+    $("academic-route").checked = p.academicRoute;
     updateGenderButtons();
     updateIntlFields();
     updateMajorWarning();
@@ -85,6 +99,7 @@ CG.Builder = (function () {
     const el = e.target;
     if (!el.name || !(el.name in p)) return;
     p[el.name] = el.type === "text" ? el.value.trimStart() : el.value;
+    if (el.classList.contains("state-select")) fillCities(el);
     if (el.classList.contains("parent-state")) updateIntlFields();
     if (el.classList.contains("major-select")) updateMajorWarning();
     renderCard();
@@ -92,8 +107,9 @@ CG.Builder = (function () {
 
   function updateIntlFields() {
     form().querySelectorAll(".parent-state").forEach((sel) => {
-      const field = form().querySelector(`.intl-field[data-for="${sel.dataset.intl}"]`);
-      field.classList.toggle("show", sel.value === CG.OUTSIDE_US);
+      const intl = sel.value === CG.OUTSIDE_US;
+      form().querySelector(`.intl-field[data-for="${sel.dataset.intl}"]`).classList.toggle("show", intl);
+      form().querySelector(`.city-field[data-for="${sel.dataset.city}"]`).classList.toggle("hide", intl || !sel.value);
     });
   }
 
@@ -116,6 +132,7 @@ CG.Builder = (function () {
 
   // ---------- sports ----------
   function renderSports() {
+    $("sports-picker").hidden = p.academicRoute;
     const grid = $("sport-grid");
     if (!p.gender) {
       grid.innerHTML = `<p class="empty">Pick a gender on the Identity step to see your sports.</p>`;
@@ -323,7 +340,7 @@ CG.Builder = (function () {
       section("Identity", 0, [
         ["Name", esc(`${p.firstName} ${p.lastName}`) + (p.nickname ? ` "${esc(p.nickname)}"` : "")],
         ["Gender", p.gender === "M" ? "Male" : "Female"],
-        ["Class", esc(p.classYear)],
+        ["Class", `${CG.CLASS_YEAR} (rising junior)`],
         ["Jersey", p.jersey !== "" ? "#" + esc(p.jersey) : "—"]
       ]) +
       section("Roots", 1, [
@@ -337,7 +354,7 @@ CG.Builder = (function () {
         ["GPA / SAT / ACT", `${acad.gpa.toFixed(2)} / ${acad.sat} / ${acad.act}`],
         ["Status", `<span class="${acad.eligible ? "" : "bad"}">${esc(acad.label)}</span>`]
       ]) +
-      section("Sports", 3, p.sports.map((s) => {
+      section("Sports", 3, p.academicRoute ? [["Route", "📚 Academic: no sports"]] : p.sports.map((s) => {
         const r = CG.sportRating(p.attrs, s.sport);
         return [`${CG.SPORTS[s.sport].icon} ${CG.SPORTS[s.sport].name}${s.primary ? " (main)" : ""}`,
           `${esc(s.position)} · <span class="stars">${CG.starString(CG.stars(r))}</span> ${r} OVR`];
@@ -347,7 +364,7 @@ CG.Builder = (function () {
         <div class="pill-wrap">${attrList("athletic")}</div>
         <div class="pill-wrap">${attrList("academic")}</div>
       </div>` +
-      (acad.eligible ? "" : `<div class="callout bad">With a ${acad.gpa.toFixed(2)} GPA you're below the NCAA's 2.3 minimum. Schools can still want you, but you'll need to fix your grades to play as a freshman.</div>`);
+      (acad.eligible ? "" : `<div class="callout bad">With a ${acad.gpa.toFixed(2)} GPA you're below the NCAA's 2.3 minimum. Coaches can still recruit you, but offers get pulled at signing time if your grades don't come up. Study during the season!</div>`);
   }
 
   // ---------- validation ----------
@@ -359,15 +376,15 @@ CG.Builder = (function () {
       if (!p.gender) errs.push("Pick a gender.");
     }
     if (i === 1) {
-      if (!p.hsName.trim()) errs.push("Enter your high school's name.");
-      if (!p.hsCity.trim()) errs.push("Enter your high school's city.");
       if (!p.hsState) errs.push("Pick your high school's state.");
+      if (!p.hsCity) errs.push("Pick your high school's city.");
+      if (!p.hsName.trim()) errs.push("Enter your high school's name.");
       if (!p.parent1State) errs.push("Pick where Parent 1 is from.");
-      if (p.parent1State === CG.OUTSIDE_US && !p.parent1Country.trim()) errs.push("Enter Parent 1's country.");
-      if (p.parent2State === CG.OUTSIDE_US && !p.parent2Country.trim()) errs.push("Enter Parent 2's country.");
+      if (p.parent1State === CG.OUTSIDE_US && !p.parent1Country) errs.push("Pick Parent 1's country.");
+      if (p.parent2State === CG.OUTSIDE_US && !p.parent2Country) errs.push("Pick Parent 2's country.");
     }
     if (i === 3) {
-      if (!p.sports.length) errs.push("Pick at least one sport.");
+      if (!p.sports.length && !p.academicRoute) errs.push("Pick at least one sport, or choose the academic route.");
       p.sports.forEach((s) => { if (!s.position) errs.push(`Pick a position for ${CG.SPORTS[s.sport].name}.`); });
     }
     if (i === 4 && canSpend()) errs.push(`You still have ${CG.pointsLeft(p.attrs)} points to spend.`);
@@ -384,8 +401,14 @@ CG.Builder = (function () {
     }
     p.firstName = p.firstName.trim();
     p.lastName = p.lastName.trim();
-    CG.Storage.save(p);
-    CG.UI.show("hub", p);
+    p.hsName = p.hsName.trim();
+    for (const k of ["parent1", "parent2"]) {
+      if (p[k + "State"] === CG.OUTSIDE_US) p[k + "City"] = "";
+      else p[k + "Country"] = "";
+      if (!p[k + "State"]) p[k + "City"] = "";
+    }
+    const career = CG.Career.create(p);
+    CG.Game.start(career);
   }
 
   function renderCard() {
@@ -393,12 +416,11 @@ CG.Builder = (function () {
   }
 
   // ---------- entry ----------
-  function open(existing) {
-    p = existing ? JSON.parse(JSON.stringify(existing)) : newPlayer();
-    p.attrs = Object.assign(CG.defaultAttrs(), p.attrs);
+  function open() {
+    p = newPlayer();
     form().reset();
     loadForm();
-    maxReached = existing ? STEPS.length - 1 : 0;
+    maxReached = 0;
     goTo(0);
     renderCard();
   }
@@ -414,6 +436,13 @@ CG.Builder = (function () {
     });
     form().addEventListener("submit", (e) => e.preventDefault());
     $("gender-group").addEventListener("click", (e) => { if (e.target.dataset.value) setGender(e.target.dataset.value); });
+    $("academic-route").addEventListener("change", (e) => {
+      p.academicRoute = e.target.checked;
+      if (p.academicRoute) p.sports = [];
+      $("step-errors").textContent = "";
+      renderSports();
+      renderCard();
+    });
     $("sport-grid").addEventListener("click", onSportsClick);
     $("sport-details").addEventListener("click", onSportsClick);
     document.querySelector('[data-step="4"]').addEventListener("click", onAttrsClick);

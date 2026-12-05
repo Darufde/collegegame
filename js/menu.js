@@ -43,15 +43,16 @@ CG.Menu = (function () {
     const info = document.getElementById("continue-info");
     btn.disabled = !latest;
     if (latest) {
-      const p = latest.player;
-      info.textContent = `Last played: ${p.firstName} ${p.lastName} · ${new Date(latest.updatedAt).toLocaleDateString()}`;
+      const c = latest.career, p = c.player, d = CG.CALENDAR[c.month];
+      info.textContent = `Last played: ${p.firstName} ${p.lastName} · ${c.finished ? "Finished" : `${d.month} ${d.year}`}`;
     } else {
       info.textContent = "";
     }
   }
 
   function init() {
-    document.getElementById("menu-class-year").textContent = CG.CLASS_YEARS[0];
+    document.getElementById("menu-class-year").textContent = CG.CLASS_YEAR;
+    document.getElementById("menu-school-count").textContent = window.SCHOOLS.length;
     buildLogoWall();
     buildTicker();
 
@@ -61,7 +62,7 @@ CG.Menu = (function () {
       if (action === "new") CG.UI.show("builder", null);
       if (action === "continue") {
         const latest = CG.Storage.latest();
-        if (latest) CG.UI.show("hub", latest.player);
+        if (latest) CG.Game.resume(latest.career);
       }
       if (action === "load") CG.UI.show("load");
       if (action === "directory") CG.UI.show("directory");
@@ -85,18 +86,19 @@ CG.Menu = (function () {
       return;
     }
     list.innerHTML = saves.map((s) => {
-      const p = s.player;
+      const c = s.career, p = c.player, d = CG.CALENDAR[c.month];
       const primary = p.sports.find((x) => x.primary) || p.sports[0];
       const sport = primary ? CG.SPORTS[primary.sport] : null;
+      const where = c.finished ? `Headed to ${CG.UI.schoolById(c.finished.schoolId).name}` : `${d.month} ${d.year} · ${d.grade}`;
       return `<div class="load-item">
         <div>
           <div class="load-name">${CG.UI.esc(p.firstName + " " + p.lastName)}</div>
-          <div class="load-meta">${sport ? sport.icon + " " + CG.UI.esc(sport.name) + (primary.position ? " · " + CG.UI.esc(primary.position) : "") + " · " : ""}${CG.UI.esc(p.hsName)} (${CG.UI.esc(p.hsState)}) · Class of ${CG.UI.esc(p.classYear)}</div>
+          <div class="load-meta">${sport ? sport.icon + " " + CG.UI.esc(sport.name) + (primary.position ? " · " + CG.UI.esc(primary.position) : "") : "📚 Academic route"} · ${CG.UI.esc(p.hsName)}, ${CG.UI.esc(p.hsCity)}, ${CG.UI.esc(p.hsState)}</div>
+          <div class="load-meta"><b>${CG.UI.esc(where)}</b> · GPA ${c.gpa.toFixed(2)}${c.satBest ? " · SAT " + c.satBest : ""} · ${c.offers.filter((o) => o.status !== "pulled").length} offers</div>
           <div class="load-meta">Saved ${new Date(s.updatedAt).toLocaleString()}</div>
         </div>
         <div class="load-actions">
           <button class="btn primary" data-load="${s.id}">Play</button>
-          <button class="btn ghost" data-edit="${s.id}">Edit</button>
           <button class="btn danger" data-del="${s.id}">Delete</button>
         </div>
       </div>`;
@@ -104,8 +106,7 @@ CG.Menu = (function () {
 
     list.onclick = (e) => {
       const t = e.target;
-      if (t.dataset.load) CG.UI.show("hub", CG.Storage.get(t.dataset.load).player);
-      if (t.dataset.edit) CG.UI.show("builder", CG.Storage.get(t.dataset.edit).player);
+      if (t.dataset.load) CG.Game.resume(CG.Storage.get(t.dataset.load).career);
       if (t.dataset.del && confirm("Delete this career? This can't be undone.")) {
         CG.Storage.remove(t.dataset.del);
         renderLoad();

@@ -1,4 +1,4 @@
-// Static game data: states, majors, sports, positions and attributes.
+// Static game data: states, majors, sports, positions, attributes, calendar.
 window.CG = window.CG || {};
 
 CG.STATES = [
@@ -22,7 +22,31 @@ CG.stateName = function (code) {
   return s ? s[1] : code;
 };
 
-// rigor: 1 = light, 2 = moderate, 3 = demanding (warns you if academics are weak)
+// U.S. Census regions, used for "close to home".
+CG.REGIONS = {
+  Northeast: ["CT", "ME", "MA", "NH", "RI", "VT", "NJ", "NY", "PA"],
+  Southeast: ["DE", "DC", "FL", "GA", "MD", "NC", "SC", "VA", "WV", "AL", "KY", "MS", "TN"],
+  Midwest: ["IL", "IN", "MI", "OH", "WI", "IA", "KS", "MN", "MO", "NE", "ND", "SD"],
+  South: ["AR", "LA", "OK", "TX"],
+  Mountain: ["AZ", "CO", "ID", "MT", "NV", "NM", "UT", "WY"],
+  Pacific: ["AK", "CA", "HI", "OR", "WA"]
+};
+CG.regionOf = function (state) {
+  for (const r in CG.REGIONS) if (CG.REGIONS[r].includes(state)) return r;
+  return null;
+};
+
+CG.COUNTRIES = [
+  "Argentina", "Australia", "Bahamas", "Bangladesh", "Brazil", "Cameroon", "Canada", "Chile", "China", "Colombia",
+  "Cuba", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Ethiopia", "France", "Germany", "Ghana",
+  "Greece", "Guatemala", "Haiti", "Honduras", "India", "Iran", "Ireland", "Israel", "Italy", "Jamaica", "Japan",
+  "Kenya", "Lebanon", "Liberia", "Mexico", "Morocco", "Netherlands", "New Zealand", "Nicaragua", "Nigeria",
+  "Pakistan", "Peru", "Philippines", "Poland", "Portugal", "Puerto Rico", "Russia", "Samoa", "Senegal",
+  "Sierra Leone", "Somalia", "South Africa", "South Korea", "Spain", "Sweden", "Taiwan", "Tonga",
+  "Trinidad and Tobago", "Turkey", "Ukraine", "United Kingdom", "Venezuela", "Vietnam", "Other"
+];
+
+// rigor: 1 = light, 2 = moderate, 3 = demanding (harder to get into at selective schools)
 CG.MAJORS = [
   { group: "Undecided", items: [["Undecided", 1]] },
   { group: "Business", items: [["Business Administration", 2], ["Finance", 2], ["Accounting", 2], ["Marketing", 1], ["Economics", 2], ["Sports Management", 1], ["Hospitality Management", 1]] },
@@ -37,6 +61,11 @@ CG.MAJORS = [
 CG.majorRigor = function (name) {
   for (const g of CG.MAJORS) for (const [n, r] of g.items) if (n === name) return r;
   return 1;
+};
+CG.majorOptions = function (selected) {
+  return CG.MAJORS.map((g) =>
+    `<optgroup label="${g.group}">${g.items.map(([n]) => `<option ${n === selected ? "selected" : ""}>${n}</option>`).join("")}</optgroup>`
+  ).join("");
 };
 
 // Attributes share ONE point pool. key -> [label, short description]
@@ -62,30 +91,62 @@ CG.ATTR_MIN = 20;
 CG.ATTR_MAX = 99;
 CG.POINT_POOL = 450;
 
-// genders: which genders can choose the sport. weights: how much each athletic attribute matters.
+// genders: who can play it. season: high school season. weights: how much each athletic attribute matters.
+// headcount: NCAA sports that traditionally give full scholarships.
 CG.SPORTS = {
-  football:   { name: "Football", icon: "🏈", genders: ["M"], positions: ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"], weights: { spd: 3, str: 3, agi: 2, end: 1, exp: 2, crd: 2 } },
-  basketball: { name: "Basketball", icon: "🏀", genders: ["M", "F"], positions: ["PG", "SG", "SF", "PF", "C"], weights: { spd: 2, str: 1, agi: 3, end: 2, exp: 3, crd: 3 } },
-  baseball:   { name: "Baseball", icon: "⚾", genders: ["M"], positions: ["P", "C", "1B", "2B", "SS", "3B", "OF"], weights: { spd: 1, str: 2, agi: 2, end: 1, exp: 2, crd: 4 } },
-  softball:   { name: "Softball", icon: "🥎", genders: ["F"], positions: ["P", "C", "1B", "2B", "SS", "3B", "OF"], weights: { spd: 1, str: 2, agi: 2, end: 1, exp: 2, crd: 4 } },
-  soccer:     { name: "Soccer", icon: "⚽", genders: ["M", "F"], positions: ["GK", "DEF", "MID", "FWD"], weights: { spd: 3, str: 1, agi: 3, end: 3, exp: 1, crd: 2 } },
-  volleyball: { name: "Volleyball", icon: "🏐", genders: ["M", "F"], positions: ["OH", "MB", "OPP", "S", "L/DS"], weights: { spd: 1, str: 1, agi: 2, end: 1, exp: 4, crd: 3 } },
-  track:      { name: "Track & Field", icon: "🏃", genders: ["M", "F"], positions: ["Sprints", "Hurdles", "Middle Distance", "Distance", "Jumps", "Throws"], weights: { spd: 4, str: 1, agi: 1, end: 2, exp: 3, crd: 1 } },
-  xc:         { name: "Cross Country", icon: "👟", genders: ["M", "F"], positions: ["Distance"], weights: { spd: 2, str: 0, agi: 0, end: 5, exp: 0, crd: 0 } },
-  wrestling:  { name: "Wrestling", icon: "🤼", genders: ["M"], positions: ["Lightweight (125–149)", "Middleweight (157–184)", "Heavyweight (197–285)"], weights: { spd: 1, str: 4, agi: 2, end: 3, exp: 1, crd: 1 } },
-  swimming:   { name: "Swimming & Diving", icon: "🏊", genders: ["M", "F"], positions: ["Freestyle", "Backstroke", "Breaststroke", "Butterfly", "IM", "Diving"], weights: { spd: 1, str: 2, agi: 0, end: 4, exp: 1, crd: 2 } },
-  tennis:     { name: "Tennis", icon: "🎾", genders: ["M", "F"], positions: ["Singles", "Doubles"], weights: { spd: 2, str: 0, agi: 3, end: 2, exp: 1, crd: 4 } },
-  golf:       { name: "Golf", icon: "⛳", genders: ["M", "F"], positions: ["Golfer"], weights: { spd: 0, str: 1, agi: 0, end: 1, exp: 0, crd: 5 } },
-  lacrosse:   { name: "Lacrosse", icon: "🥍", genders: ["M", "F"], positions: ["Attack", "Midfield", "Defense", "Goalie"], weights: { spd: 3, str: 1, agi: 2, end: 2, exp: 1, crd: 3 } },
-  hockey:     { name: "Ice Hockey", icon: "🏒", genders: ["M", "F"], positions: ["C", "W", "D", "G"], weights: { spd: 3, str: 2, agi: 2, end: 2, exp: 1, crd: 2 } },
-  gymnastics: { name: "Gymnastics", icon: "🤸", genders: ["M", "F"], positions: ["All-Around", "Vault", "Bars", "Beam", "Floor"], weights: { spd: 0, str: 2, agi: 4, end: 1, exp: 3, crd: 3 } },
-  rowing:     { name: "Rowing", icon: "🚣", genders: ["F"], positions: ["Rower", "Coxswain"], weights: { spd: 0, str: 3, agi: 0, end: 4, exp: 1, crd: 1 } }
+  football:    { name: "Football", icon: "🏈", genders: ["M"], season: "fall", positions: ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"], weights: { spd: 3, str: 3, agi: 2, end: 1, exp: 2, crd: 2 }, headcount: true },
+  basketball:  { name: "Basketball", icon: "🏀", genders: ["M", "F"], season: "winter", positions: ["PG", "SG", "SF", "PF", "C"], weights: { spd: 2, str: 1, agi: 3, end: 2, exp: 3, crd: 3 }, headcount: true },
+  baseball:    { name: "Baseball", icon: "⚾", genders: ["M"], season: "spring", positions: ["P", "C", "1B", "2B", "SS", "3B", "OF"], weights: { spd: 1, str: 2, agi: 2, end: 1, exp: 2, crd: 4 } },
+  softball:    { name: "Softball", icon: "🥎", genders: ["F"], season: "spring", positions: ["P", "C", "1B", "2B", "SS", "3B", "OF"], weights: { spd: 1, str: 2, agi: 2, end: 1, exp: 2, crd: 4 } },
+  soccer:      { name: "Soccer", icon: "⚽", genders: ["M", "F"], season: "fall", positions: ["GK", "DEF", "MID", "FWD"], weights: { spd: 3, str: 1, agi: 3, end: 3, exp: 1, crd: 2 } },
+  volleyball:  { name: "Volleyball", icon: "🏐", genders: ["M", "F"], season: "fall", positions: ["OH", "MB", "OPP", "S", "L/DS"], weights: { spd: 1, str: 1, agi: 2, end: 1, exp: 4, crd: 3 }, headcount: true },
+  track:       { name: "Track & Field", icon: "🏃", genders: ["M", "F"], season: "spring", positions: ["Sprints", "Hurdles", "Middle Distance", "Distance", "Jumps", "Throws"], weights: { spd: 4, str: 1, agi: 1, end: 2, exp: 3, crd: 1 } },
+  xc:          { name: "Cross Country", icon: "👟", genders: ["M", "F"], season: "fall", positions: ["Distance"], weights: { spd: 2, str: 0, agi: 0, end: 5, exp: 0, crd: 0 } },
+  wrestling:   { name: "Wrestling", icon: "🤼", genders: ["M", "F"], season: "winter", positions: ["Lightweight (125–149)", "Middleweight (157–184)", "Heavyweight (197–285)"], weights: { spd: 1, str: 4, agi: 2, end: 3, exp: 1, crd: 1 } },
+  swimming:    { name: "Swimming & Diving", icon: "🏊", genders: ["M", "F"], season: "winter", positions: ["Freestyle", "Backstroke", "Breaststroke", "Butterfly", "IM", "Diving"], weights: { spd: 1, str: 2, agi: 0, end: 4, exp: 1, crd: 2 } },
+  tennis:      { name: "Tennis", icon: "🎾", genders: ["M", "F"], season: "spring", positions: ["Singles", "Doubles"], weights: { spd: 2, str: 0, agi: 3, end: 2, exp: 1, crd: 4 } },
+  golf:        { name: "Golf", icon: "⛳", genders: ["M", "F"], season: "spring", positions: ["Golfer"], weights: { spd: 0, str: 1, agi: 0, end: 1, exp: 0, crd: 5 } },
+  lacrosse:    { name: "Lacrosse", icon: "🥍", genders: ["M", "F"], season: "spring", positions: ["Attack", "Midfield", "Defense", "Goalie"], weights: { spd: 3, str: 1, agi: 2, end: 2, exp: 1, crd: 3 } },
+  hockey:      { name: "Ice Hockey", icon: "🏒", genders: ["M", "F"], season: "winter", positions: ["C", "W", "D", "G"], weights: { spd: 3, str: 2, agi: 2, end: 2, exp: 1, crd: 2 } },
+  fieldhockey: { name: "Field Hockey", icon: "🏑", genders: ["F"], season: "fall", positions: ["Forward", "Midfield", "Back", "Goalie"], weights: { spd: 3, str: 1, agi: 3, end: 3, exp: 1, crd: 3 } },
+  gymnastics:  { name: "Gymnastics", icon: "🤸", genders: ["M", "F"], season: "winter", positions: ["All-Around", "Vault", "Bars", "Beam", "Floor"], weights: { spd: 0, str: 2, agi: 4, end: 1, exp: 3, crd: 3 }, headcount: true },
+  rowing:      { name: "Rowing", icon: "🚣", genders: ["M", "F"], season: "spring", positions: ["Rower", "Coxswain"], weights: { spd: 0, str: 3, agi: 0, end: 4, exp: 1, crd: 1 } }
 };
 CG.MAX_SPORTS = 3;
 
-CG.CLASS_YEARS = [2027, 2028, 2029];
+// Every career starts the August before junior year.
+CG.START_YEAR = 2026;
+CG.CLASS_YEAR = 2028;
 
-// Conference tiers used for early recruiting interest.
-CG.POWER_CONFS = ["SEC", "Big Ten", "Big 12", "ACC"];
-CG.HIGH_MAJOR_CONFS = ["Big East", "American", "Mountain West", "A-10", "WCC", "Pac-12"];
-CG.ACADEMIC_CONFS = ["Ivy"];
+// The game calendar: one turn per month from junior August to senior April.
+CG.CALENDAR = (function () {
+  const names = ["August", "September", "October", "November", "December", "January", "February", "March", "April", "May", "June", "July"];
+  const out = [];
+  for (let i = 0; i < 21; i++) {
+    const m = i % 12;
+    const year = CG.START_YEAR + (m >= 5 ? 1 : 0) + (i >= 12 ? 1 : 0);
+    let grade = i < 10 ? "Junior" : i < 12 ? "Summer" : "Senior";
+    out.push({ idx: i, month: names[m], short: names[m].slice(0, 3), year, grade, m });
+  }
+  return out;
+})();
+
+// Month-of-year index (0 = Aug) -> season.
+CG.SEASON_MONTHS = { fall: [0, 1, 2, 3], winter: [4, 5, 6], spring: [7, 8, 9] };
+CG.GAMES_PER_MONTH = { football: 3, basketball: 5, baseball: 6, softball: 6, soccer: 4, volleyball: 5, track: 2, xc: 2,
+  wrestling: 4, swimming: 2, tennis: 4, golf: 2, lacrosse: 4, hockey: 4, fieldhockey: 4, gymnastics: 2, rowing: 2 };
+
+CG.SAT_MONTHS = [0, 2, 3, 4, 7, 9, 10];         // Aug, Oct, Nov, Dec, Mar, May, Jun
+CG.KEY_DATES = {
+  counselor: 12,          // senior August: counselor meetings start, applications open
+  earlyDeadline: 14,      // apps listed as ED/EA are sent at the end of October (Nov 1 deadline)
+  earlySigning: 15,       // November: early signing period (all sports but football)
+  earlySigningFootball: 16, // December: football's early signing period
+  earlyDecisions: 16,     // ED/EA decisions arrive at the end of December
+  regularDeadline: 16,    // RD apps are sent at the end of December (Jan 1 deadline)
+  nationalSigning: 18,    // February: National Signing Day
+  regularDecisions: 19,   // RD decisions arrive at the end of March
+  decisionDay: 20         // after April: May 1 Decision Day
+};
+CG.MAX_APPS = 15;
+CG.MAX_OFFICIAL_VISITS = 5;
