@@ -104,7 +104,7 @@ CG.UI = (function () {
           const r = career ? Math.round(CG.Recruiting.effRating(career, s.sport)) : CG.sportRating(p.attrs, s.sport);
           return `<li class="${s.primary ? "primary" : ""}">
             <span>${sp.icon} ${esc(sp.name)}${s.position ? " · " + esc(s.position) : ""}</span>
-            <span class="stars" title="${r} rating">${CG.starString(CG.stars(r))}</span>
+            <span class="stars" title="${r} rating">${CG.starString(career ? CG.Rankings.player(career, s.sport).stars : CG.stars(r))}</span>
           </li>`;
         }).join("")
       : `<li class="muted">${p.academicRoute ? "📚 Academic route: no sports" : "No sports picked yet"}</li>`;

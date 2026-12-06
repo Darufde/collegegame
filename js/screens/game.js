@@ -22,9 +22,11 @@ CG.Game = (function () {
   function resume(c) {
     career = c;
     if (c.finished) return CG.UI.show("final");
+    tab = "home";
+    // Unfinished story (say, mid official visit)? Play it first, then carry on.
+    if (CG.Stories.pending(c)) { CG.UI.show("career"); return CG.Stories.run(c, nextScreen); }
     if (c.pending && c.pending.type === "signing") return CG.UI.show("signing");
     if (c.pending && c.pending.type === "decision") return CG.UI.show("decision");
-    tab = "home";
     CG.UI.show("career");
   }
 
@@ -55,8 +57,8 @@ CG.Game = (function () {
     chips.push(`<span class="chip-stat energy"><small>Energy</small><b>${Math.round(c.energy)}</b><i style="width:${c.energy}%"></i></span>`);
     if (CG.Career.isAthlete(c)) {
       const pr = CG.Career.primary(c);
-      const r = CG.Recruiting.effRating(c, pr.sport);
-      chips.push(`<span class="chip-stat"><small>${esc(pr.position)} · #${CG.nationalRank(r)} natl</small><b class="stars">${CG.starString(CG.stars(r))}</b></span>`);
+      const rk = CG.Rankings.player(c, pr.sport);
+      chips.push(`<span class="chip-stat"><small>${esc(pr.position)} · #${rk.natl} natl</small><b class="stars">${CG.starString(rk.stars)}</b></span>`);
       chips.push(`<span class="chip-stat"><small>Offers</small><b>${c.offers.filter((o) => o.status === "active" || o.status === "signed").length}</b></span>`);
     }
     if (c.signed) chips.push(`<span class="chip-stat commit"><small>Signed</small><b>${esc(CG.UI.schoolById(c.signed.schoolId).abbr)}</b></span>`);
@@ -70,6 +72,7 @@ CG.Game = (function () {
     $("badge-offers").textContent = active || "";
     $("badge-counselor").textContent = c.month >= CG.KEY_DATES.counselor && !c.apps.length && !c.signed ? "!" : "";
     document.querySelector('#c-tabs [data-tab="offers"]').hidden = !CG.Career.isAthlete(c);
+    document.querySelector('#c-tabs [data-tab="rankings"]').hidden = !CG.Career.isAthlete(c);
   }
 
   // Add/remove a school on your Top 25.
@@ -110,7 +113,8 @@ CG.Game = (function () {
     if (r.offers.length) {
       parts.push(`<div class="recap-block"><h4>🎉 New offers</h4><div class="offer-chips">${r.offers.map((o) => {
         const s = CG.UI.schoolById(o.schoolId);
-        return `<div class="offer-chip" style="--team:${s.color}">${CG.UI.logoHTML(s, 40)}<div><b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.label)}</small></div></div>`;
+        const nil = CG.Programs.nilOf(career, o);
+        return `<div class="offer-chip" style="--team:${s.color}">${CG.UI.logoHTML(s, 40)}<div><b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.label)}${nil ? ` · NIL ${CG.fmtMoney(nil)}/yr` : ""}</small></div></div>`;
       }).join("")}</div></div>`);
     }
     if (r.upgrades && r.upgrades.length) parts.push(`<div class="recap-block"><h4>⬆️ Offers upgraded</h4><ul class="plain">${r.upgrades.map((o) => `<li>${esc(CG.UI.schoolById(o.schoolId).name)} (${esc(CG.SPORTS[o.sport].name)}): now ${esc(o.label.toLowerCase())}</li>`).join("")}</ul></div>`);
@@ -137,8 +141,12 @@ CG.Game = (function () {
   }
 
   function afterRecap() {
+    CG.Stories.run(career, nextScreen);
+  }
+  function nextScreen() {
     if (career.pending && career.pending.type === "signing") return CG.UI.show("signing");
     if (career.pending && career.pending.type === "decision") return CG.UI.show("decision");
+    if (CG.UI.currentScreen() !== "career") return CG.UI.show("career");
     renderTab();
   }
 

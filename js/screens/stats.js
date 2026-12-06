@@ -27,8 +27,8 @@ window.CG = window.CG || {};
     }).join("");
 
     const ratings = c.player.sports.map((s) => {
-      const r = CG.Recruiting.effRating(c, s.sport);
-      return `<li>${CG.SPORTS[s.sport].icon} ${esc(CG.SPORTS[s.sport].name)} (${esc(s.position)}): <span class="stars">${CG.starString(CG.stars(r))}</span> ${Math.round(r)} rating · #${CG.nationalRank(r)} nationally at ${esc(s.position)}</li>`;
+      const r = CG.Recruiting.effRating(c, s.sport), rk = CG.Rankings.player(c, s.sport);
+      return `<li>${CG.SPORTS[s.sport].icon} ${esc(CG.SPORTS[s.sport].name)} (${esc(s.position)}): <span class="stars">${CG.starString(rk.stars)}</span> ${Math.round(r)} rating · No. ${rk.natl} nationally · No. ${rk.posRank} ${esc(s.position)}</li>`;
     }).join("");
 
     pane.innerHTML = `

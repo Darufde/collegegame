@@ -3,6 +3,7 @@ window.CG = window.CG || {};
 
 (function () {
   const esc = (s) => CG.UI.esc(s);
+  const picked = new Set(); // offers ticked for comparison (by index in career.offers)
 
   function card(c, o) {
     const s = CG.UI.schoolById(o.schoolId);
@@ -21,19 +22,31 @@ window.CG = window.CG || {};
       if (o.kind !== "walkon" && CG.Recruiting.lateSigning(c.month)) actions += `<button class="btn primary small" data-sign>Sign ✍️</button>`;
     }
     if (o.status === "signed") actions = `<span class="tag commit">SIGNED</span>`;
+    const idx = c.offers.indexOf(o), live = o.status === "active" || o.status === "signed";
+    if (live) actions += `<button class="btn ghost small" data-depth="${idx}">Depth chart</button><label class="cmp-pick"><input type="checkbox" data-pick="${idx}" ${picked.has(idx) ? "checked" : ""}> Compare</label>`;
+    const nil = CG.Programs.nilOf(c, o), co = CG.Programs.coach(c, s, o.sport), cr = live ? CG.Programs.classRank(c, s, o.sport) : null;
+    const v = (c.visitLog || {})[s.id];
+    const extra = [
+      `Coach ${esc(co.name)}${co.isNew ? ` <span class="tag warn">New coach</span>` : ""}${co.hot ? ` <span class="tag bad">Hot seat</span>` : ""}`,
+      cr ? `Class rank No. ${cr.rank} (${div})` : "",
+      v && v.grade ? `Visit grade <b>${esc(v.grade)}</b>` : "",
+    ].filter(Boolean).join(" · ");
     return `<div class="offer-card ${o.status}" style="--team:${s.color}">
       ${CG.UI.logoHTML(s, 64)}
       <div class="o-info">
         <div class="o-name">${esc(s.name)} <span>${esc(s.mascot)}</span></div>
         <div class="o-meta"><span class="div-tag">${div}</span> ${CG.SPORTS[o.sport].icon} ${esc(CG.SPORTS[o.sport].name)} · ${esc(s.confShort)}${o.sport === "football" && s.footballLevel && s.footballLevel !== "D2" ? " · " + s.footballLevel : ""} · program ${CG.Recruiting.strength(s, o.sport, c.player.gender)} · ${esc(s.city)}, ${esc(s.state)}</div>
-        <div class="o-deal"><b>${esc(o.label)}</b>${cost.athletic ? ` (≈ ${CG.fmtMoney(cost.athletic)}/yr)` : ""} · offered ${esc(d.month)} ${d.year}${due ? ` · <span class="tag warn">Commit by ${esc(due.month)} ${due.year}</span>` : ""}</div>
+        <div class="o-deal"><b>${esc(o.label)}</b>${cost.athletic ? ` (≈ ${CG.fmtMoney(cost.athletic)}/yr)` : ""}${nil ? ` · <span class="nil">NIL ${CG.fmtMoney(nil)}/yr</span>` : ""} · offered ${esc(d.month)} ${d.year}${due ? ` · <span class="tag warn">Commit by ${esc(due.month)} ${due.year}</span>` : ""}</div>
         <div class="o-meta">Net cost ≈ <b>${CG.fmtMoney(cost.net)}</b>/yr${type ? ` · ${type}` : ""} · Signing: ${esc(CG.CALENDAR[early].month)} or ${esc(CG.CALENDAR[nsd].month)} ${CG.CALENDAR[nsd].year}</div>
+        <div class="o-meta">${extra}</div>
       </div>
       <div class="o-actions">${o.status === "pulled" ? `<span class="tag bad">Pulled</span>` : o.status === "expired" ? `<span class="tag bad">Expired</span>` : o.status === "declined" ? `<span class="tag">Declined</span>` : actions}</div>
     </div>`;
   }
 
   function render(pane, c) {
+    // Forget picks that are no longer live offers (pulled, expired, another career).
+    for (const i of [...picked]) { const o = c.offers[i]; if (!o || (o.status !== "active" && o.status !== "signed")) picked.delete(i); }
     const active = c.offers.filter((o) => o.status === "active" || o.status === "signed");
     const past = c.offers.filter((o) => o.status === "pulled" || o.status === "declined" || o.status === "expired");
     const top = c.player.sports.map((sp) => {
@@ -51,6 +64,7 @@ window.CG = window.CG || {};
         ${c.signed ? `<div class="callout">You signed with <b>${esc(CG.UI.schoolById(c.signed.schoolId).name)}</b>. It's binding.</div>`
           : c.committed ? `<div class="callout">You're committed to <b>${esc(CG.UI.schoolById(c.committed.schoolId).name)}</b>. A verbal commitment isn't binding until you sign.</div>`
           : `<p class="hint">Commit any time you have an offer. You can sign during the early signing period (${esc(CG.CALENDAR[CG.KEY_DATES.earlySigning].month)}, or ${esc(CG.CALENDAR[CG.KEY_DATES.earlySigningFootball].month)} for football) or on National Signing Day in February. The signing period stays open through April. Some offers come with a deadline: commit by then or they go to someone else. Partial offers can grow if you keep getting better.</p>`}
+        ${active.length > 1 ? `<div class="compare-bar"><span class="muted">Tick two or three offers to see them side by side.</span><button class="btn primary small" id="cmp-go" ${picked.size < 2 ? "disabled" : ""}>Compare (${picked.size})</button></div>` : ""}
         <div class="offer-list">${active.map((o) => card(c, o)).join("") || `<p class="empty">No offers yet. Play well, get on coaches' radar with camps, showcases and film, and keep your grades up.</p>`}</div>
         <div class="panel-head"><h3>Most interested schools</h3></div>
         <div class="interest-cols">${top}</div>
@@ -67,6 +81,15 @@ window.CG = window.CG || {};
       CG.UI.modal(`<div class="commit-pop" style="--team:${s.color}">${CG.UI.logoHTML(s, 120)}<h3>Committed!</h3><p>${esc(c.player.firstName)} ${esc(c.player.lastName)} commits to <b>${esc(s.name)}</b>.</p><button class="btn primary" data-close>Let's go</button></div>`, { team: s.color });
       CG.UI.onModalClose(() => CG.Game.renderTab());
     }));
+    pane.querySelectorAll("[data-depth]").forEach((b) => b.addEventListener("click", () => CG.Compare.depth(c, c.offers[Number(b.dataset.depth)])));
+    pane.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("change", () => {
+      const i = Number(b.dataset.pick);
+      if (b.checked) { if (picked.size >= 3) { b.checked = false; alert("Compare up to three offers at a time."); return; } picked.add(i); } else picked.delete(i);
+      const go = pane.querySelector("#cmp-go");
+      if (go) { go.disabled = picked.size < 2; go.textContent = `Compare (${picked.size})`; }
+    }));
+    const go = pane.querySelector("#cmp-go");
+    if (go) go.addEventListener("click", () => CG.Compare.open(c, [...picked].map((i) => c.offers[i])));
     pane.querySelectorAll("[data-sign]").forEach((b) => b.addEventListener("click", () => {
       c.pending = { type: "signing", month: c.month, national: false, late: true };
       CG.Game.save();

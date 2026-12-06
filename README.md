@@ -21,15 +21,23 @@ Careers are saved in your browser (localStorage).
    - Coaches offer where they have a need at your position. Some offers explode: commit by the deadline or the spot goes to someone else.
    - Keep improving and a partial offer can grow. Slip and a school may re-evaluate and pull it.
    - You need a 2.3 GPA for D1 and 2.2 for D2 by signing time.
-6. **Counselor.** Build a college list with your counselor (reaches, targets and safeties) and apply Early Decision, Early Action or Regular Decision. Admissions use real admit rates and test scores.
-7. **Signing Day.** The early signing period (November, or December for football) or National Signing Day (February) is staged as a live TV broadcast. The signing period stays open through April, so you can also sign later from the Offers tab:
+   - **NIL.** Scholarship offers come with a yearly NIL and revenue-share estimate. It depends on your stars, the program's tier and budget, your sport and how badly they need you. It goes up when your ranking does.
+   - **Depth chart.** Every offer shows where you'd slot in on that school's roster at your position, and projects your playing time from freshman to senior year.
+   - **Compare.** Tick two or three offers to see them side by side: money after NIL, four-year cost, program strength, class rank, head coach, depth chart, playing time, distance, graduation rate, earnings and how your official visit went.
+6. **Rankings.** A Rankings tab shows your stars and your national, position and state rank, with a history chart and what's driving the score (rating, production, camps and showcases, big offers). You can also see the prospects ranked around you and where they've committed, plus D1 and D2 recruiting class rankings that fill in as the year goes on. Your commitment counts toward your school's class.
+7. **Things happen.**
+   - **Official visits** play out as a short story over a weekend. You choose Friday night, Saturday and the Sunday sit-down: ask where you stand, ask about playing time, push for more money, or commit on the spot. Each visit gets a grade that shows up in the comparison.
+   - **Coaching carousel.** Head coaches on the hot seat get fired, and others leave for bigger jobs, mostly around the early signing period. If you're committed there you choose: stay and meet the new staff (they might not keep your offer), reopen your recruitment, or follow your old coach.
+   - **NIL collectives.** A bigger program's collective can try to flip you after you commit. Flip, use it to get more from your school, or ignore it.
+8. **Counselor.** Build a college list with your counselor (reaches, targets and safeties) and apply Early Decision, Early Action or Regular Decision. Admissions use real admit rates and test scores.
+9. **Signing Day.** The early signing period (November, or December for football) or National Signing Day (February) is staged as a live TV broadcast. The signing period stays open through April, so you can also sign later from the Offers tab:
    - a cap fake-out;
    - the right cap on your head;
    - the letter signed in a close-up;
    - a final "OFFICIAL" graphic.
 
-   You, and your parents beside you, are drawn from the look you picked.
-8. **Decision Day.** Compare everywhere you can go on what you'd pay (sticker price minus athletic and merit aid), pick your school and major, and see where your career ended up. A scholarship offer you never signed is still on the table here.
+   You, and your parents beside you, are drawn from the look you picked. The faces are shaded and lit: eyes with lids and catchlights, a nose with nostrils, lips, ears, a jaw and neck. They blink, glance around, smile and react.
+10. **Decision Day.** Compare everywhere you can go on what you'd pay (sticker price minus athletic and merit aid), pick your school and major, and see where your career ended up. A scholarship offer you never signed is still on the table here.
 
 ## Files
 
@@ -52,11 +60,16 @@ js/directory.js             college directory
 js/game/career.js           career state, monthly actions, the month simulation
 js/game/season.js           high school seasons: results and stat lines per sport/position
 js/game/recruiting.js       interest, offers, commitments, signing
-js/game/academics.js        grades, SAT, admissions, cost of attendance
+js/game/academics.js        grades, SAT, admissions, cost of attendance (after NIL)
+js/game/programs.js         program tiers, head coaches and the coaching carousel, NIL values, rosters and depth charts, class rankings
+js/game/rankings.js         your star rating and national/position/state rank, buzz from camps, prospects around you
+js/game/stories.js          story events with choices: official visits, coaching changes, NIL collective pushes
 js/screens/game.js          career controller: status bar, tabs, sim flow
 js/screens/home.js          "This Month" tab
 js/screens/board.js         "Top 25" tab
 js/screens/offers.js        "Offers" tab
+js/screens/rankings.js      "Rankings" tab
+js/screens/compare.js       side-by-side offer comparison and depth chart pop-ups
 js/screens/counselor.js     "Counselor" tab
 js/screens/stats.js         "Stats" tab
 js/screens/ceremony.js      signing day, decision day, final screen

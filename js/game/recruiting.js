@@ -132,6 +132,7 @@ CG.Recruiting = (function () {
     const month = career.month;
     const k = offerKind(career, school, sport, f);
     const offer = { schoolId: school.id, sport, month, status: "active", f0: Math.round(f * 10) / 10, ...k };
+    offer.nil = k.kind === "appointment" ? 0 : CG.Programs.nilValue(career, school, sport);
     // Programs with less pull often want an answer fast ("exploding" offers).
     const st = strength(school, sport, career.player.gender);
     if (k.kind === "scholarship" && R() < (st < 45 ? 0.2 : 0.06)) {
@@ -141,8 +142,12 @@ CG.Recruiting = (function () {
     events.push({ type: "offer", offer });
     const by = offer.expires != null ? ` They want an answer by ${CG.CALENDAR[offer.expires].month} ${CG.CALENDAR[offer.expires].year}.` : "";
     addInbox(career, { from: school.id, kind: "offer", title: `Offer from ${school.name}!`,
-      body: `${school.name} ${CG.SPORTS[sport].name} has offered you: ${k.label}.${by}` });
+      body: `${school.name} ${CG.SPORTS[sport].name} has offered you: ${k.label}${offer.nil ? `, plus about ${CG.fmtMoney(offer.nil)}/yr in NIL` : ""}.${by}` });
     return offer;
+  }
+  // An offer made face to face (on a visit, by a coach you followed, by a collective).
+  function offerNow(career, school, sport) {
+    return makeOffer(career, school, sport, fit(career, school, sport), []);
   }
 
   function addInbox(career, msg) {
@@ -159,7 +164,7 @@ CG.Recruiting = (function () {
     for (const sport in career.interest) {
       // How many offers a prospect like you ends up with, roughly: 1-star ~3, 3-star ~14, 5-star ~40.
       // Once you're near that, fewer of the schools that like you pull the trigger.
-      const stars = CG.stars(effRating(career, sport));
+      const stars = CG.Rankings.player(career, sport).stars;
       const target = [0, 3, 7, 14, 25, 40][stars];
       const got = career.offers.filter((o) => o.sport === sport && o.kind !== "walkon").length;
       const room = clamp(1 - got / target, 0.004, 1);
@@ -231,6 +236,7 @@ CG.Recruiting = (function () {
           o.pct = Math.min(1, Math.round((o.pct + 0.1 + R() * 0.15) * 20) / 20);
           o.label = scholarshipLabel(o.pct);
           o.f0 = Math.round(f * 10) / 10;
+          o.nil = Math.max(CG.Programs.nilOf(career, o), CG.Programs.nilValue(career, school, o.sport));
           events.push({ type: "upgrade", offer: o, was });
           addInbox(career, { from: o.schoolId, kind: "offer", title: `${school.name} upgraded your offer`,
             body: `After your recent play, ${school.name} raised its offer from ${Math.round(was * 100)}% to ${o.label.toLowerCase()}.` });
@@ -329,7 +335,7 @@ CG.Recruiting = (function () {
   }
 
   function sign(career, offer) {
-    career.signed = { schoolId: offer.schoolId, sport: offer.sport, month: career.month, label: offer.label, pct: offer.pct, kind: offer.kind };
+    career.signed = { schoolId: offer.schoolId, sport: offer.sport, month: career.month, label: offer.label, pct: offer.pct, kind: offer.kind, nil: CG.Programs.nilOf(career, offer) };
     career.committed = { schoolId: offer.schoolId, sport: offer.sport, month: career.month };
     for (const o of career.offers) if (o !== offer && o.status === "active") o.status = "declined";
     offer.status = "signed";
@@ -357,6 +363,6 @@ CG.Recruiting = (function () {
   }
 
   return { team, sponsors, strength, need, fit, effRating, init, monthUpdate, bestSport, offersFrom, commit, decommit,
-    signable, sign, signingMonths, lateSigning, defaultBoard, academicFloor, meetsFloor, gradeCheck, addInbox, isIvy, isAcademy, proximity,
+    signable, sign, signingMonths, lateSigning, offerNow, defaultBoard, academicFloor, meetsFloor, gradeCheck, addInbox, isIvy, isAcademy, proximity,
     headcount, rosterNeed, needLabel, minGPA, division };
 })();

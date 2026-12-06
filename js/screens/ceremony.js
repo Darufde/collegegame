@@ -26,6 +26,8 @@ window.CG = window.CG || {};
     const c = CG.Game.get();
     const offers = CG.Recruiting.signable(Object.assign({}, c, { month: c.pending.month }));
     const { national, late } = c.pending;
+    // A story this month may have cost you the offer you were going to sign.
+    if (!offers.length) { c.pending = null; CG.Game.save(); return CG.UI.show("career"); }
     const committed = c.committed && offers.find((o) => o.schoolId === c.committed.schoolId && o.sport === c.committed.sport);
     const p = c.player;
     $("ceremony").innerHTML = `
@@ -37,7 +39,7 @@ window.CG = window.CG || {};
           const s = CG.UI.schoolById(o.schoolId);
           const cost = CG.Academics.cost(c, s);
           return `<button class="sign-option ${o === committed ? "committed" : ""}" data-i="${i}" style="--team:${s.color}">
-            ${CG.UI.logoHTML(s, 72)}<b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.label)}</small><small>Net ≈ ${CG.fmtMoney(cost.net)}/yr</small>
+            ${CG.UI.logoHTML(s, 72)}<b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.label)}</small><small>Net ≈ ${CG.fmtMoney(cost.net)}/yr${cost.nil ? ` · NIL ${CG.fmtMoney(cost.nil)}/yr` : ""}</small>
             ${o === committed ? `<span class="tag commit">Committed</span>` : ""}</button>`;
         }).join("")}</div>
         <button class="btn ghost" id="sign-wait">${late ? "Not now" : national ? "Don't sign yet: the signing period runs through April" : "Wait for National Signing Day"}</button>
@@ -140,6 +142,7 @@ window.CG = window.CG || {};
               ${o.cost.athletic ? `<dt>Athletic aid</dt><dd>−${CG.fmtMoney(o.cost.athletic)}</dd>` : ""}
               ${o.cost.merit ? `<dt>Merit aid</dt><dd>−${CG.fmtMoney(o.cost.merit)}</dd>` : ""}
               <dt>You pay</dt><dd><b>${CG.fmtMoney(o.cost.net)}</b>/yr</dd>
+              ${o.cost.nil && (o.role === "signed" || o.role === "offer") ? `<dt>NIL</dt><dd class="nil">+${CG.fmtMoney(o.cost.nil)}/yr</dd>` : ""}
               <dt>Grad rate</dt><dd>${o.s.gradRate != null ? Math.round(o.s.gradRate * 100) + "%" : "—"}</dd></dl>
           </label>`).join("")}</div>
         <label class="field major-pick">Your major<select id="dec-major">${CG.majorOptions((opts[0] && opts[0].app && opts[0].app.major) || c.player.major)}</select></label>
@@ -154,7 +157,7 @@ window.CG = window.CG || {};
         o.roleLabel = `${CG.SPORTS[o.offer.sport].name} · ${o.offer.label}`;
         if (!c.apps.some((a) => a.schoolId === o.s.id)) c.apps.push({ schoolId: o.s.id, plan: "Athletic", origPlan: "Athletic", major: c.player.major, status: "accepted", athletic: true });
       }
-      c.finished = { schoolId: o.s.id, major: $("dec-major").value, role: o.role, roleLabel: o.roleLabel, net: o.cost.net,
+      c.finished = { schoolId: o.s.id, major: $("dec-major").value, role: o.role, roleLabel: o.roleLabel, net: o.cost.net, nil: o.role === "signed" ? CG.Academics.cost(c, o.s).nil : 0,
         sport: o.role === "signed" ? c.signed.sport : o.role === "walkon" ? CG.Career.primary(c).sport : null };
       c.pending = null;
       CG.Game.save();
@@ -184,6 +187,7 @@ window.CG = window.CG || {};
             ${CG.Career.isAthlete(c) ? `<div><b>${offers}</b><span>Offers</span></div>` : ""}
             <div><b>${accepted}</b><span>Acceptances</span></div>
             <div><b>${CG.fmtMoney(f.net)}</b><span>Cost / yr</span></div>
+            ${f.nil ? `<div><b>${CG.fmtMoney(f.nil)}</b><span>NIL / yr</span></div>` : ""}
           </div>
           ${seasons.length ? `<ul class="plain final-seasons">${seasons.map((x) => `<li>${CG.SPORTS[x.sport].icon} ${esc(Object.keys(c.seasons).find((k) => c.seasons[k] === x).split(":")[1])} ${esc(CG.SPORTS[x.sport].name)} (${x.w}-${x.l}): ${esc(CG.Season.summary(x.sport, x.pos, x.totals))}</li>`).join("")}</ul>` : ""}
           <div class="final-actions"><button class="btn ghost" data-nav-final="menu">Main Menu</button><button class="btn primary" data-nav-final="builder">New Career</button></div>

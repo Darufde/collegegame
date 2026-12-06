@@ -116,6 +116,7 @@ CG.Career = (function () {
         const sp = primary(c).sport;
         const showing = R();
         ctx.exposure[sp] = (ctx.exposure[sp] || 0) + 1.2 + showing * 1.6;
+        if (showing > 0.33) CG.Rankings.addBuzz(c, sp, showing > 0.66 ? 1.2 : 0.5); // the scouts were there too
         c.energy -= 12;
         return showing > 0.66 ? "You stood out at the showcase. Coaches were taking notes." : showing > 0.33 ? "Solid showcase. A few coaches asked for your info." : "Quiet showcase. Not your best day.";
       }
@@ -128,6 +129,7 @@ CG.Career = (function () {
         const sp = primary(c).sport; const s = CG.UI.schoolById(id);
         const great = R() < 0.25 + (CG.Recruiting.fit(c, s, sp) + 10) / 40;
         (ctx.boosts[sp] ||= {})[id] = (ctx.boosts[sp][id] || 0) + (great ? 22 : 10);
+        if (great) CG.Rankings.addBuzz(c, sp, 0.4);
         c.energy -= 12;
         return great ? `You impressed at ${s.name}'s camp. The coaches want to stay in touch.` : `You camped at ${s.name}. They'll keep an eye on you.`;
       }
@@ -152,9 +154,12 @@ CG.Career = (function () {
         const s = CG.UI.schoolById(id);
         c.officialVisits.push(id);
         if (!c.visited.includes(id)) c.visited.push(id);
-        for (const sp in c.interest) if (c.interest[sp][id] != null) (ctx.boosts[sp] ||= {})[id] = (ctx.boosts[sp][id] || 0) + 16;
+        for (const sp in c.interest) if (c.interest[sp][id] != null) (ctx.boosts[sp] ||= {})[id] = (ctx.boosts[sp][id] || 0) + 10;
         c.energy -= 8;
-        return `Official visit to ${s.name}: met the team, saw the facilities, ate very well.`;
+        // The weekend itself plays out as a story after the recap.
+        const b = CG.Recruiting.bestSport(c, id);
+        if (b) CG.Stories.queueVisit(c, id, b.sport);
+        return `Official visit to ${s.name}: a whole weekend on campus (your choices come after this recap).`;
       }
     },
     volunteer: {
@@ -207,6 +212,60 @@ CG.Career = (function () {
     return targetsFor(c, type)[0] || null;
   }
 
+  // Coaching changes at programs that have offered you (at most one a month). New staffs re-evaluate:
+  // a plain offer may be pulled; if it's your commitment, you decide what to do in a story.
+  function coachingCarousel(c, recap) {
+    if (c.signed) return;
+    const seen = new Set(), list = [];
+    for (const o of c.offers) {
+      const k = o.schoolId + ":" + o.sport;
+      if (o.status !== "active" || o.kind === "walkon" || seen.has(k)) continue;
+      seen.add(k); list.push(o);
+    }
+    for (const o of list) {
+      const s = CG.UI.schoolById(o.schoolId);
+      if (R() >= CG.Programs.changeOdds(c, s, o.sport)) continue;
+      const rec = CG.Programs.changeCoach(c, s, o.sport);
+      const to = rec.to ? CG.UI.schoolById(rec.to) : null;
+      const what = rec.reason === "fired" ? `fired Coach ${rec.prev}` : rec.reason === "left" && to ? `lost Coach ${rec.prev} to ${to.name}` : `saw Coach ${rec.prev} retire`;
+      recap.lines.push({ icon: "🔁", text: `Coaching change: ${s.name} ${what}. ${rec.name} is the new head coach.` });
+      CG.Recruiting.addInbox(c, { from: s.id, kind: "bad", title: `Coaching change at ${s.name}`, body: `${s.name} ${what}. ${rec.name} takes over.` });
+      // The new staff doesn't know you like the old one did.
+      const map = c.interest[o.sport];
+      if (map && map[s.id] != null) map[s.id] = Math.round(map[s.id] * 0.8 * 10) / 10;
+      if (c.committed && c.committed.schoolId === s.id && c.committed.sport === o.sport) {
+        CG.Stories.queue(c, { type: "coach", schoolId: s.id, sport: o.sport });
+      } else {
+        const f = CG.Recruiting.fit(c, s, o.sport), need = CG.Recruiting.rosterNeed(c, o.sport, s.id);
+        if (R() > clamp(0.5 + f * 0.03 + (need - 1) * 0.25, 0.2, 0.9)) {
+          o.status = "pulled";
+          recap.pulled.push(o);
+          CG.Recruiting.addInbox(c, { from: s.id, kind: "bad", title: `${s.name}'s new staff pulled your offer`, body: `Coach ${rec.name} is going a different direction at your position.` });
+        }
+      }
+      return;
+    }
+  }
+
+  // Now and then a bigger program's NIL collective tries to flip a committed recruit.
+  function nilPush(c) {
+    const cm = c.committed;
+    if (!cm || c.signed || c.month < 11 || c.month > 17 || R() > 0.07) return;
+    if ((c.stories || []).some((st) => st.type === "collective")) return;
+    const stars = CG.Rankings.player(c, cm.sport).stars;
+    if (stars < 3) return;
+    const g = c.player.gender, mine = CG.UI.schoolById(cm.schoolId), myStr = CG.Recruiting.strength(mine, cm.sport, g);
+    const map = c.interest[cm.sport] || {};
+    const rivals = Object.keys(map).map((id) => CG.UI.schoolById(id)).filter((s) => s.id !== mine.id && map[s.id] >= 50
+      && CG.Recruiting.strength(s, cm.sport, g) > myStr + 6 && CG.Recruiting.meetsFloor(c, s) && CG.Recruiting.fit(c, s, cm.sport) >= -8
+      && CG.Programs.nilValue(c, s, cm.sport) > 0);
+    if (!rivals.length) return;
+    const rival = rivals[Math.floor(R() * rivals.length)];
+    const mo = c.offers.find((o) => o.schoolId === mine.id && o.sport === cm.sport && o.status === "active");
+    const amount = CG.Programs.roundMoney(Math.max(CG.Programs.nilValue(c, rival, cm.sport) * 1.3, (mo ? CG.Programs.nilOf(c, mo) : 0) * 1.5, 2000));
+    CG.Stories.queue(c, { type: "collective", schoolId: rival.id, sport: cm.sport, data: { amount } });
+  }
+
   // Simulate the current month. Returns a recap for the UI.
   function advance(c) {
     const ctx = { exposure: {}, boosts: {} };
@@ -240,14 +299,24 @@ CG.Career = (function () {
     // 3. Natural growth: you're still getting bigger, faster, stronger.
     for (const k of Object.keys(CG.ATTRS.athletic)) if (R() < 0.12 && c.player.attrs[k] < 90) c.player.attrs[k]++;
 
-    // 4. Recruiting.
+    // 4. Recruiting. Highly ranked prospects get noticed whether they do anything or not.
     if (isAthlete(c)) {
+      for (const s of c.player.sports) ctx.exposure[s.sport] = (ctx.exposure[s.sport] || 0) + CG.Rankings.buzzExposure(c, s.sport);
       const ev = CG.Recruiting.monthUpdate(c, ctx.exposure, ctx.boosts);
       for (const e of ev) {
         if (e.type === "offer") recap.offers.push(e.offer);
         else if (e.type === "upgrade") (recap.upgrades ||= []).push(e.offer);
         else if (e.type === "expired") (recap.expired ||= []).push(e.offer);
         else recap.pulled.push(e.offer);
+      }
+      coachingCarousel(c, recap);
+      nilPush(c);
+      const news = CG.Rankings.monthly(c);
+      for (const n of news) {
+        recap.lines.push({ icon: n.up ? "📈" : "📉", text: n.text });
+        CG.Recruiting.addInbox(c, { kind: n.up ? "offer" : "bad", title: "Recruiting rankings update", body: n.text });
+        // A bump in the rankings is a bump in what you're worth.
+        if (n.up && !c.signed) for (const o of c.offers) if (o.status === "active" && o.kind === "scholarship") o.nil = Math.max(CG.Programs.nilOf(c, o), CG.Programs.nilValue(c, CG.UI.schoolById(o.schoolId), o.sport));
       }
     }
 

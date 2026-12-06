@@ -102,7 +102,11 @@ CG.Academics = (function () {
     if (ar > 0.3 && sat >= (school.sat75 || satMid(school) + 100) && career.gpa >= 3.6) merit = Math.round((tuition || 20000) * 0.5);
     else if (ar > 0.3 && sat >= satMid(school) + 40 && career.gpa >= 3.4) merit = Math.round((tuition || 20000) * 0.2);
     merit = Math.min(merit, sticker - athletic);
-    return { sticker, athletic, merit, net: Math.max(0, sticker - athletic - merit), inState };
+    // NIL and revenue sharing from the offer you'd sign (or did).
+    const deal = career.offers.find((o) => o.schoolId === school.id && (o.status === "signed" || (!signed && o.status === "active" && o.kind !== "walkon")));
+    const nil = signed && signed.nil != null ? signed.nil : deal ? CG.Programs.nilOf(career, deal) : 0;
+    const net = Math.max(0, sticker - athletic - merit);
+    return { sticker, athletic, merit, net, nil, afterNil: net - nil, inState };
   }
 
   // Handles the application calendar. Returns events for the month recap.
