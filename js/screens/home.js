@@ -35,7 +35,9 @@ window.CG = window.CG || {};
       if (sm[1] === c.month) items.push(`<li>✍️ <b>National Signing Day</b> for ${esc(CG.SPORTS[s.sport].name)}.</li>`);
     }
     if (c.energy < 35) items.push(`<li class="warn">😮‍💨 You're running on empty. Low energy hurts games, grades and raises injury risk.</li>`);
-    if (c.gpa < 2.3 && CG.Career.isAthlete(c)) items.push(`<li class="warn">📉 Your GPA is below the NCAA's 2.3. Offers can get pulled at signing time.</li>`);
+    if (c.gpa < 2.3 && CG.Career.isAthlete(c)) items.push(`<li class="warn">📉 Your GPA is below ${c.gpa < 2.2 ? "the NCAA minimums (2.3 for D1, 2.2 for D2)" : "the NCAA's 2.3 D1 minimum (D2 needs 2.2)"}. Offers can get pulled at signing time.</li>`);
+    const due = c.offers.filter((o) => o.status === "active" && o.expires != null && !(c.committed && c.committed.schoolId === o.schoolId && c.committed.sport === o.sport));
+    for (const o of due) items.push(`<li class="warn">⏳ ${CG.UI.esc(CG.UI.schoolById(o.schoolId).name)} wants an answer by ${CG.CALENDAR[o.expires].month} ${CG.CALENDAR[o.expires].year}.</li>`);
     return items.join("") || `<li class="muted">Nothing special on the calendar.</li>`;
   }
 

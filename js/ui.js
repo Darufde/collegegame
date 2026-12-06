@@ -111,6 +111,7 @@ CG.UI = (function () {
 
     return `
       <div class="card-head">
+        ${CG.SigningDay && CG.SigningDay.portrait ? `<div class="card-avatar">${CG.SigningDay.portrait(p, "head")}</div>` : ""}
         <div class="card-number">${p.jersey !== "" && p.jersey != null ? "#" + esc(p.jersey) : "#"}</div>
         <div>
           <div class="card-pos">${esc(pos)} · Class of ${CG.CLASS_YEAR}</div>

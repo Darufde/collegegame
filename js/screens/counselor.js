@@ -104,7 +104,7 @@ window.CG = window.CG || {};
           return `<div class="sugg" style="--team:${s.color}">${CG.UI.logoHTML(s, 40)}<div><b>${esc(s.name)}</b><small>${esc(s.city)}, ${esc(s.state)}${c.board.includes(s.id) ? " · on your Top 25" : ""}</small><span class="tag ${cat.key}">${cat.label} · ${Math.round(p * 100)}%</span></div>
             <button class="btn small primary" data-add="${s.id}">Add</button></div>`;
         }).join("")}</div>
-        <div class="board-add"><input type="search" id="app-search" placeholder="Or apply anywhere: search all ${window.SCHOOLS.length} D1 schools…"><div class="search-results" id="app-results"></div></div>
+        <div class="board-add"><input type="search" id="app-search" placeholder="Or apply anywhere: search all ${window.SCHOOLS.length} schools…"><div class="search-results" id="app-results"></div></div>
       </section>` : ""}
     </div>`;
 

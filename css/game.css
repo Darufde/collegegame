@@ -300,3 +300,9 @@ ul.plain li { padding: 5px 0; line-height: 1.45; }
   .offer-card { grid-template-columns: 48px 1fr; }
   .o-actions { grid-column: 1 / -1; }
 }
+
+/* Division badge (D1 / D2) on offers */
+.div-tag {
+  display: inline-block; padding: 0 5px; margin-right: 2px; border-radius: 3px; font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.04em; color: #0b1222; background: #c9d3e6; vertical-align: 1px;
+}

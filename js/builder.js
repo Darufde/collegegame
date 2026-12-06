@@ -1,8 +1,8 @@
-// Character builder: six-step wizard with a live player card.
+// Character builder: seven-step wizard with a live player card.
 window.CG = window.CG || {};
 
 CG.Builder = (function () {
-  const STEPS = ["Identity", "Roots", "Academics", "Sports", "Attributes", "Review"];
+  const STEPS = ["Identity", "Look", "Roots", "Academics", "Sports", "Attributes", "Review"];
   let p = null;          // player being built
   let step = 0;
   let maxReached = 0;
@@ -17,7 +17,8 @@ CG.Builder = (function () {
       parent2City: "", parent2State: "", parent2Country: "",
       legacy: "", major: "Undecided", major2: "Undecided",
       sports: [], academicRoute: false,
-      attrs: CG.defaultAttrs()
+      attrs: CG.defaultAttrs(),
+      look: CG.defaultLook("")
     };
   }
 
@@ -76,9 +77,10 @@ CG.Builder = (function () {
     $("btn-prev").style.visibility = i === 0 ? "hidden" : "visible";
     $("btn-next").textContent = i === STEPS.length - 1 ? "Start Junior Year ✔" : "Next ▶";
     $("step-errors").textContent = "";
-    if (i === 3) renderSports();
-    if (i === 4) renderAttrs();
-    if (i === 5) renderReview();
+    if (i === 1) renderLook();
+    if (i === 4) renderSports();
+    if (i === 5) renderAttrs();
+    if (i === 6) renderReview();
     renderStepper();
   }
 
@@ -128,6 +130,43 @@ CG.Builder = (function () {
     else if (rigor === 2 && acad.overall < 35) msg = `${p.major} takes real study time. Your academics are on the low side for it.`;
     box.hidden = !msg;
     box.textContent = msg;
+  }
+
+  // ---------- look ----------
+  let hairPicked = false; // once you pick a hairstyle, switching gender keeps it
+  function renderLook() {
+    const esc = CG.UI.esc;
+    const swatches = (key, title) => `<div class="look-group"><h4 class="sub-title">${title}</h4><div class="swatches">` +
+      CG.LOOK[key].map(([id, label, color]) => `<button type="button" class="swatch ${p.look[key] === id ? "on" : ""}" data-look="${key}" data-id="${id}" title="${esc(label)}" aria-label="${esc(label)}" style="--sw:${color}"></button>`).join("") +
+      `</div><small class="hint">${esc((CG.LOOK[key].find((x) => x[0] === p.look[key]) || [, ""])[1])}</small></div>`;
+    $("look-options").innerHTML =
+      swatches("skin", "Skin tone") +
+      `<div class="look-group"><h4 class="sub-title">Hairstyle</h4><div class="hair-grid">` +
+      CG.LOOK.hair.map(([id, label]) => `<button type="button" class="chip ${p.look.hair === id ? "on" : ""}" data-look="hair" data-id="${id}">${esc(label)}</button>`).join("") +
+      `</div></div>` +
+      swatches("hairColor", "Hair color") +
+      swatches("eyes", "Eye color") +
+      `<button type="button" class="chip ghost" data-look-random>🎲 Randomize</button>`;
+    renderPortrait();
+  }
+
+  function renderPortrait() {
+    if (CG.SigningDay && CG.SigningDay.portrait) $("look-preview").innerHTML = CG.SigningDay.portrait(p);
+  }
+
+  function onLookClick(e) {
+    const t = e.target.closest("button");
+    if (!t) return;
+    const pick = (list) => list[Math.floor(Math.random() * list.length)][0];
+    if (t.dataset.lookRandom !== undefined) {
+      p.look = { skin: pick(CG.LOOK.skin), hair: pick(CG.LOOK.hair), hairColor: pick(CG.LOOK.hairColor.slice(0, 5)), eyes: pick(CG.LOOK.eyes) };
+      hairPicked = true;
+    } else if (t.dataset.look) {
+      p.look[t.dataset.look] = t.dataset.id;
+      if (t.dataset.look === "hair") hairPicked = true;
+    } else return;
+    renderLook();
+    renderCard();
   }
 
   // ---------- sports ----------
@@ -198,6 +237,7 @@ CG.Builder = (function () {
 
   function setGender(g) {
     p.gender = g;
+    if (!hairPicked) p.look.hair = CG.defaultLook(g).hair;
     // Drop sports the new gender can't play (e.g. football -> softball switch).
     p.sports = p.sports.filter((s) => CG.SPORTS[s.sport].genders.includes(g));
     ensurePrimary();
@@ -328,6 +368,7 @@ CG.Builder = (function () {
     const esc = CG.UI.esc;
     const acad = CG.academics(p.attrs);
     const legacy = p.legacy ? CG.UI.schoolById(p.legacy) : null;
+    const lookLabel = (key) => (CG.LOOK[key].find((x) => x[0] === p.look[key]) || [, ""])[1];
     const section = (title, stepIdx, rows) => `
       <div class="review-section">
         <div class="review-head"><h4>${title}</h4><button type="button" class="link-btn" data-goto="${stepIdx}">Edit</button></div>
@@ -343,24 +384,29 @@ CG.Builder = (function () {
         ["Class", `${CG.CLASS_YEAR} (rising junior)`],
         ["Jersey", p.jersey !== "" ? "#" + esc(p.jersey) : "—"]
       ]) +
-      section("Roots", 1, [
+      section("Look", 1, [
+        ["Skin tone", esc(lookLabel("skin"))],
+        ["Hair", `${esc(lookLabel("hair"))}, ${esc(lookLabel("hairColor").toLowerCase())}`],
+        ["Eyes", esc(lookLabel("eyes"))]
+      ]) +
+      section("Roots", 2, [
         ["High school", `${esc(p.hsName)}, ${esc(p.hsCity)}, ${esc(CG.stateName(p.hsState))}`],
         ["Parent 1 from", esc(CG.UI.hometown(p.parent1City, p.parent1State, p.parent1Country) || CG.stateName(p.parent1State))],
         ["Parent 2 from", p.parent2State ? esc(CG.UI.hometown(p.parent2City, p.parent2State, p.parent2Country) || CG.stateName(p.parent2State)) : "—"],
         ["Legacy", legacy ? esc(legacy.name) : "None"]
       ]) +
-      section("Academics", 2, [
+      section("Academics", 3, [
         ["Major", esc(p.major) + (p.major2 && p.major2 !== p.major ? ` (backup: ${esc(p.major2)})` : "")],
         ["GPA / SAT / ACT", `${acad.gpa.toFixed(2)} / ${acad.sat} / ${acad.act}`],
         ["Status", `<span class="${acad.eligible ? "" : "bad"}">${esc(acad.label)}</span>`]
       ]) +
-      section("Sports", 3, p.academicRoute ? [["Route", "📚 Academic: no sports"]] : p.sports.map((s) => {
+      section("Sports", 4, p.academicRoute ? [["Route", "📚 Academic: no sports"]] : p.sports.map((s) => {
         const r = CG.sportRating(p.attrs, s.sport);
         return [`${CG.SPORTS[s.sport].icon} ${CG.SPORTS[s.sport].name}${s.primary ? " (main)" : ""}`,
           `${esc(s.position)} · <span class="stars">${CG.starString(CG.stars(r))}</span> ${r} OVR`];
       })) +
       `<div class="review-section">
-        <div class="review-head"><h4>Attributes</h4><button type="button" class="link-btn" data-goto="4">Edit</button></div>
+        <div class="review-head"><h4>Attributes</h4><button type="button" class="link-btn" data-goto="5">Edit</button></div>
         <div class="pill-wrap">${attrList("athletic")}</div>
         <div class="pill-wrap">${attrList("academic")}</div>
       </div>` +
@@ -375,7 +421,7 @@ CG.Builder = (function () {
       if (!p.lastName.trim()) errs.push("Enter a last name.");
       if (!p.gender) errs.push("Pick a gender.");
     }
-    if (i === 1) {
+    if (i === 2) {
       if (!p.hsState) errs.push("Pick your high school's state.");
       if (!p.hsCity) errs.push("Pick your high school's city.");
       if (!p.hsName.trim()) errs.push("Enter your high school's name.");
@@ -383,11 +429,11 @@ CG.Builder = (function () {
       if (p.parent1State === CG.OUTSIDE_US && !p.parent1Country) errs.push("Pick Parent 1's country.");
       if (p.parent2State === CG.OUTSIDE_US && !p.parent2Country) errs.push("Pick Parent 2's country.");
     }
-    if (i === 3) {
+    if (i === 4) {
       if (!p.sports.length && !p.academicRoute) errs.push("Pick at least one sport, or choose the academic route.");
       p.sports.forEach((s) => { if (!s.position) errs.push(`Pick a position for ${CG.SPORTS[s.sport].name}.`); });
     }
-    if (i === 4 && canSpend()) errs.push(`You still have ${CG.pointsLeft(p.attrs)} points to spend.`);
+    if (i === 5 && canSpend()) errs.push(`You still have ${CG.pointsLeft(p.attrs)} points to spend.`);
     return errs;
   }
 
@@ -418,6 +464,7 @@ CG.Builder = (function () {
   // ---------- entry ----------
   function open() {
     p = newPlayer();
+    hairPicked = false;
     form().reset();
     loadForm();
     maxReached = 0;
@@ -445,8 +492,9 @@ CG.Builder = (function () {
     });
     $("sport-grid").addEventListener("click", onSportsClick);
     $("sport-details").addEventListener("click", onSportsClick);
-    document.querySelector('[data-step="4"]').addEventListener("click", onAttrsClick);
-    document.querySelector('[data-step="4"]').addEventListener("input", (e) => {
+    $("look-options").addEventListener("click", onLookClick);
+    document.querySelector('[data-step="5"]').addEventListener("click", onAttrsClick);
+    document.querySelector('[data-step="5"]').addEventListener("input", (e) => {
       if (e.target.dataset.range) setAttr(e.target.dataset.range, Number(e.target.value));
     });
     $("review").addEventListener("click", (e) => { if (e.target.dataset.goto) goTo(Number(e.target.dataset.goto)); });

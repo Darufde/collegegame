@@ -64,6 +64,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 }
 .chip:hover { border-color: var(--accent); }
 .chip.ghost { background: transparent; }
+.chip.on { background: var(--accent); color: #111; border-color: var(--accent); }
 
 .link-btn { background: none; border: 0; color: var(--accent); font-weight: 600; padding: 0; }
 
@@ -466,6 +467,16 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
 }
 .card-head { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.card-avatar {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #3b4558, #1b2130);
+  border: 2px solid var(--accent);
+}
+.card-avatar svg { display: block; width: 100%; height: 100%; }
 .card-number {
   font-family: var(--display);
   font-size: 46px;
@@ -631,3 +642,33 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   .topbar-title { font-size: 18px; }
   .points-bar { top: 60px; }
 }
+
+/* ---------- Builder: look step ---------- */
+.look-layout { display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start; }
+.look-preview {
+  aspect-ratio: 1;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 30%, #46536b, #1b2130 75%);
+  overflow: hidden;
+}
+.look-preview svg { display: block; width: 100%; height: 100%; }
+.look-group { margin-bottom: 14px; }
+.look-group .sub-title { margin-top: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--sw);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.25);
+}
+.swatch:hover { border-color: var(--muted); }
+.swatch.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hair-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) {
+  .look-layout { grid-template-columns: 1fr; }
+  .look-preview { max-width: 240px; }
+}
+.card-avatar + .card-number { font-size: 38px; min-width: 50px; }

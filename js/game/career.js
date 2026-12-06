@@ -237,7 +237,12 @@ CG.Career = (function () {
     // 4. Recruiting.
     if (isAthlete(c)) {
       const ev = CG.Recruiting.monthUpdate(c, ctx.exposure, ctx.boosts);
-      for (const e of ev) (e.type === "offer" ? recap.offers : recap.pulled).push(e.offer);
+      for (const e of ev) {
+        if (e.type === "offer") recap.offers.push(e.offer);
+        else if (e.type === "upgrade") (recap.upgrades ||= []).push(e.offer);
+        else if (e.type === "expired") (recap.expired ||= []).push(e.offer);
+        else recap.pulled.push(e.offer);
+      }
     }
 
     // 5. Report cards.

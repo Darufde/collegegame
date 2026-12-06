@@ -20,9 +20,9 @@
       <div class="logo-wall" id="logo-wall" aria-hidden="true"></div>
       <div class="menu-shade"></div>
       <div class="menu-content">
-        <div class="menu-kicker">Class of <span id="menu-class-year">2028</span> · <span id="menu-school-count">365</span> D1 Schools</div>
+        <div class="menu-kicker">Class of <span id="menu-class-year">2028</span> · <span id="menu-school-count">645</span> D1 &amp; D2 Schools</div>
         <h1 class="game-title">RECRUITED</h1>
-        <p class="game-tagline">Every Division I school wants you. Who gets your signature?</p>
+        <p class="game-tagline">Every Division I and II school is watching. Who gets your signature?</p>
         <nav class="menu-buttons">
           <button class="menu-btn primary" data-action="new">New Career</button>
           <button class="menu-btn" data-action="continue" id="btn-continue">Continue</button>
@@ -77,8 +77,18 @@
             </div>
           </div>
 
-          <!-- STEP 2: ROOTS -->
+          <!-- STEP 2: LOOK -->
           <div class="step" data-step="1">
+            <h3 class="step-title">Look</h3>
+            <p class="hint">This is how you'll look on Signing Day, on TV, with your family next to you. Your parents' looks follow yours.</p>
+            <div class="look-layout">
+              <div class="look-preview" id="look-preview"></div>
+              <div class="look-options" id="look-options"></div>
+            </div>
+          </div>
+
+          <!-- STEP 3: ROOTS -->
+          <div class="step" data-step="2">
             <h3 class="step-title">Roots</h3>
             <h4 class="sub-title">High school</h4>
             <div class="grid-3">
@@ -115,14 +125,14 @@
                 <select name="parent2Country" class="country-select"></select>
               </label>
             </div>
-            <label class="field">Did a parent attend a D1 school? <span class="opt">(legacy bonus)</span>
+            <label class="field">Did a parent attend one of these schools? <span class="opt">(legacy bonus)</span>
               <select name="legacy" id="legacy-select"></select>
             </label>
             <small class="hint">Schools near home and where your family is from take more interest in you. Legacies get a boost in admissions.</small>
           </div>
 
-          <!-- STEP 3: ACADEMICS -->
-          <div class="step" data-step="2">
+          <!-- STEP 4: ACADEMICS -->
+          <div class="step" data-step="3">
             <h3 class="step-title">Academics</h3>
             <div class="grid-2">
               <label class="field">Intended major
@@ -136,8 +146,8 @@
             <p class="hint">Your GPA and projected SAT come from your academic attributes on the <b>Attributes</b> step. Every point you put into the classroom is a point you're not putting into the weight room.</p>
           </div>
 
-          <!-- STEP 4: SPORTS -->
-          <div class="step" data-step="3">
+          <!-- STEP 5: SPORTS -->
+          <div class="step" data-step="4">
             <h3 class="step-title">Sports</h3>
             <label class="route-toggle">
               <input type="checkbox" id="academic-route">
@@ -150,8 +160,8 @@
             </div>
           </div>
 
-          <!-- STEP 5: ATTRIBUTES -->
-          <div class="step" data-step="4">
+          <!-- STEP 6: ATTRIBUTES -->
+          <div class="step" data-step="5">
             <h3 class="step-title">Attributes</h3>
             <div class="points-bar">
               <div><span class="points-left" id="points-left">0</span> <span class="points-label">points left</span></div>
@@ -176,8 +186,8 @@
             </div>
           </div>
 
-          <!-- STEP 6: REVIEW -->
-          <div class="step" data-step="5">
+          <!-- STEP 7: REVIEW -->
+          <div class="step" data-step="6">
             <h3 class="step-title">Review</h3>
             <div id="review"></div>
           </div>
@@ -257,6 +267,7 @@
       </header>
       <div class="dir-filters">
         <input type="search" id="dir-search" placeholder="Search schools, mascots, cities…">
+        <select id="dir-div"></select>
         <select id="dir-conf"></select>
         <select id="dir-state"></select>
         <select id="dir-sport"></select>
@@ -291,6 +302,7 @@
   </div>
 
   <script src="js/data/schools.js"></script>
+  <script src="js/data/schools-d2.js"></script>
   <script src="js/data/cities.js"></script>
   <script src="js/data/options.js"></script>
   <script src="js/ratings.js"></script>

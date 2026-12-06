@@ -115,19 +115,67 @@ window.CG = window.CG || {};
   }
 
   // ================= ART =================
-  const SKIN = { base: "#9c6b4e", shade: "#7a4e37", light: "#b88566", lip: "#6b3a2d" };
+  // Skin, lips and nails from one base tone.
+  function blend(a, b, p) { const A = rgb(a), B = rgb(b); return "#" + A.map((v, i) => Math.round(lerp(v, B[i], p)).toString(16).padStart(2, "0")).join(""); }
+  function skinOf(base, female) {
+    const up = shade(blend(base, female ? "#c0405a" : "#c0504a", female ? 0.5 : 0.4), female ? -0.18 : -0.2);
+    return { base, shade: shade(base, -0.22), light: shade(base, 0.16), nail: blend(base, "#f6dccf", 0.55), lip: { up, lo: shade(up, 0.08), line: shade(up, -0.45) } };
+  }
+  const lookColor = (list, id) => (CG.LOOK[list].find((x) => x[0] === id) || CG.LOOK[list][0])[2];
   const LEATHER = "#e6dbc1";
 
   const FACE = "M0,-192 C34,-192 57,-170 57,-133 C57,-104 51,-82 39,-66 C29,-54 15,-47 0,-47 C-15,-47 -29,-54 -39,-66 C-51,-82 -57,-104 -57,-133 C-57,-170 -34,-192 0,-192 Z";
+  // Hairstyles: front (over the forehead), back (behind the head), optional decoration, texture,
+  // and a "cap" variant for when a cap sits on top (volume squashed, buns hidden).
+  const PONY_FRONT = "M-59,-126 C-63,-185 -32,-207 0,-207 C32,-207 63,-185 59,-126 C57,-146 51,-161 41,-167 C25,-173 9,-171 0,-165 C-9,-171 -25,-173 -41,-167 C-51,-161 -57,-146 -59,-126 Z";
+  const LONG_BACK = "M-66,-150 C-78,-216 78,-216 66,-150 C72,-98 82,-40 74,10 C34,26 -34,26 -74,10 C-82,-40 -72,-98 -66,-150 Z";
+  // Hanging strands: each [x at the top, x at the bottom].
+  const strands = (xs, y0, y1, w, color, op) => xs.map(([a, b]) => `<path d="M${a},${y0} C${a},${f1(y0 + (y1 - y0) * 0.4)} ${b},${f1(y0 + (y1 - y0) * 0.6)} ${b},${y1}" stroke="${color}" stroke-opacity="${op}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`).join("");
   const HAIR = {
-    fade: "M-58,-128 C-62,-184 -33,-206 0,-206 C33,-206 62,-184 58,-128 C56,-141 53,-152 47,-159 C28,-169 -28,-169 -47,-159 C-53,-152 -56,-141 -58,-128 Z",
-    short: "M-58,-132 C-61,-186 -32,-205 0,-205 C32,-205 61,-186 58,-132 C56,-146 51,-160 41,-170 C24,-177 9,-172 0,-176 C-9,-172 -24,-177 -41,-170 C-51,-160 -56,-146 -58,-132 Z",
-    long: "M-61,-116 C-69,-190 -34,-211 4,-209 C42,-207 67,-185 61,-116 C59,-147 51,-166 33,-175 C14,-166 -18,-155 -42,-149 C-53,-142 -59,-131 -61,-116 Z",
-    pony: "M-59,-126 C-63,-185 -32,-207 0,-207 C32,-207 63,-185 59,-126 C57,-146 51,-161 41,-167 C25,-173 9,-171 0,-165 C-9,-171 -25,-173 -41,-167 C-51,-161 -57,-146 -59,-126 Z",
-  };
-  const HAIR_BACK = {
-    long: "M-66,-150 C-78,-216 78,-216 66,-150 C72,-98 82,-40 74,10 C34,26 -34,26 -74,10 C-82,-40 -72,-98 -66,-150 Z",
-    pony: "M22,-196 C70,-190 92,-150 88,-104 C85,-74 76,-46 66,-18 C64,-12 60,-14 61,-20 C66,-48 68,-76 64,-104 C60,-136 50,-160 22,-176 Z",
+    fade: {
+      front: "M-58,-128 C-62,-184 -33,-206 0,-206 C33,-206 62,-184 58,-128 C56,-141 53,-152 47,-159 C28,-169 -28,-169 -47,-159 C-53,-152 -56,-141 -58,-128 Z",
+      deco: (K) => `<path d="M-58,-128 C-58,-146 -55,-156 -50,-162 L-45,-150 L-47,-128 Z M58,-128 C58,-146 55,-156 50,-162 L45,-150 L47,-128 Z" fill="${K.base}" opacity=".45"/>`,
+    },
+    buzz: { op: 0.82, front: "M-57,-130 C-60,-178 -32,-198 0,-198 C32,-198 60,-178 57,-130 C55,-144 52,-154 47,-160 C28,-168 -28,-168 -47,-160 C-52,-154 -55,-144 -57,-130 Z" },
+    short: { front: "M-58,-132 C-61,-186 -32,-205 0,-205 C32,-205 61,-186 58,-132 C56,-146 51,-160 41,-170 C24,-177 9,-172 0,-176 C-9,-172 -24,-177 -41,-170 C-51,-160 -56,-146 -58,-132 Z" },
+    curls: {
+      tex: "curl",
+      front: "M-61,-120 C-74,-148 -74,-196 -44,-216 C-22,-230 22,-230 44,-216 C74,-196 74,-148 61,-120 C59,-140 54,-153 46,-160 C38,-156 32,-168 22,-164 C14,-158 8,-170 0,-166 C-8,-170 -14,-158 -22,-164 C-32,-168 -38,-156 -46,-160 C-54,-153 -59,-140 -61,-120 Z",
+      back: "M-68,-150 C-84,-214 84,-214 68,-150 C78,-130 80,-108 72,-92 C50,-86 -50,-86 -72,-92 C-80,-108 -78,-130 -68,-150 Z",
+      cap: { front: "M-61,-120 C-71,-134 -73,-152 -67,-172 L67,-172 C73,-152 71,-134 61,-120 C59,-140 54,-153 46,-160 C38,-156 32,-168 22,-164 C14,-158 8,-170 0,-166 C-8,-170 -14,-158 -22,-164 C-32,-168 -38,-156 -46,-160 C-54,-153 -59,-140 -61,-120 Z" },
+    },
+    afro: {
+      tex: "curl",
+      front: "M-60,-112 C-82,-128 -92,-172 -80,-206 C-68,-238 -36,-252 0,-252 C36,-252 68,-238 80,-206 C92,-172 82,-128 60,-112 C59,-132 55,-150 46,-160 C28,-168 -28,-168 -46,-160 C-55,-150 -59,-132 -60,-112 Z",
+      cap: { front: "M-60,-112 C-78,-124 -84,-148 -76,-168 C-72,-176 -68,-180 -64,-182 L64,-182 C68,-180 72,-176 76,-168 C84,-148 78,-124 60,-112 C59,-132 55,-150 46,-160 C28,-168 -28,-168 -46,-160 C-55,-150 -59,-132 -60,-112 Z" },
+    },
+    locs: {
+      front: "M-60,-124 C-64,-188 -32,-208 0,-208 C32,-208 64,-188 60,-124 C57,-142 52,-156 44,-164 C36,-158 30,-170 22,-166 C14,-160 8,-172 0,-168 C-8,-172 -14,-160 -22,-166 C-30,-170 -36,-158 -44,-164 C-52,-156 -57,-142 -60,-124 Z",
+      back: "M-68,-160 C-80,-216 80,-216 68,-160 C76,-110 80,-50 77,-10 C70,-2 64,-2 58,-10 C52,-2 46,-2 40,-10 L-40,-10 C-46,-2 -52,-2 -58,-10 C-64,-2 -70,-2 -77,-10 C-80,-50 -76,-110 -68,-160 Z",
+      backDeco: () => strands([[-64, -72], [-58, -64], [58, 64], [64, 72]], -140, -16, 2.2, "#000", 0.3),
+      deco: (K, hc) => strands([[-57, -64], [-49, -58], [49, 58], [57, 64]], -152, -76, 8.5, hc, 1) + strands([[-57, -64], [-49, -58], [49, 58], [57, 64]], -152, -76, 8.5, "#000", 0.18) + strands([[-58, -65], [-50, -59], [48, 57], [56, 63]], -150, -80, 2, "#fff", 0.08),
+    },
+    pony: { front: PONY_FRONT, back: "M22,-196 C70,-190 92,-150 88,-104 C85,-74 76,-46 66,-18 C64,-12 60,-14 61,-20 C66,-48 68,-76 64,-104 C60,-136 50,-160 22,-176 Z" },
+    bun: {
+      front: PONY_FRONT,
+      back: "M-27,-208 C-34,-236 -18,-254 0,-254 C18,-254 34,-236 27,-208 C18,-198 -18,-198 -27,-208 Z",
+      cap: { back: "" },
+    },
+    bob: {
+      front: "M-64,-112 C-72,-186 -36,-210 4,-208 C44,-206 70,-184 64,-112 C62,-140 56,-160 40,-170 C22,-160 -12,-152 -40,-150 C-54,-142 -62,-128 -64,-112 Z",
+      back: "M-68,-150 C-80,-216 80,-216 68,-150 C74,-122 78,-88 73,-62 C50,-54 -50,-54 -73,-62 C-78,-88 -74,-122 -68,-150 Z",
+    },
+    long: {
+      front: "M-61,-116 C-69,-190 -34,-211 4,-209 C42,-207 67,-185 61,-116 C59,-147 51,-166 33,-175 C14,-166 -18,-155 -42,-149 C-53,-142 -59,-131 -61,-116 Z",
+      back: LONG_BACK,
+      deco: () => `<path d="M-40,-150 C-54,-120 -60,-60 -66,0 M-30,-160 C-40,-130 -46,-80 -48,-20 M40,-170 C56,-130 60,-60 64,0" stroke="#fff" stroke-opacity=".06" stroke-width="3" fill="none"/>`,
+    },
+    braids: {
+      front: "M-60,-118 C-66,-188 -34,-208 0,-208 C34,-208 66,-188 60,-118 C58,-146 50,-162 38,-170 C24,-176 8,-176 0,-184 C-8,-176 -24,-176 -38,-170 C-50,-162 -58,-146 -60,-118 Z",
+      back: "M-68,-150 C-80,-216 80,-216 68,-150 C76,-90 86,-20 80,44 C40,56 -40,56 -80,44 C-86,-20 -76,-90 -68,-150 Z",
+      backDeco: () => strands([[-60, -66], [-66, -74], [60, 66], [66, 74]], -116, 44, 2.4, "#000", 0.32) + strands([[-63, -70], [63, 70]], -116, 44, 1.4, "#fff", 0.08),
+      deco: () => `<path d="M0,-184 C-14,-188 -30,-186 -44,-176 M0,-184 C-10,-196 -26,-200 -40,-196 M0,-184 C14,-188 30,-186 44,-176 M0,-184 C10,-196 26,-200 40,-196" stroke="#000" stroke-opacity=".22" stroke-width="2" fill="none"/>`,
+    },
   };
   // Mouths: c = {up, lo, line} lip colors.
   const MOUTHS = {
@@ -192,7 +240,7 @@ window.CG = window.CG || {};
     }
     if (o.type === "blouse") {
       return `<path d="${tp}" fill="${o.main}"/>
-        <path d="M-32,-12 L0,58 L32,-12 Z" fill="${SKIN.base}"/>
+        <path d="M-32,-12 L0,58 L32,-12 Z" fill="${sp.skin.base}"/>
         <path d="M-32,-12 L0,58 L32,-12 Z" fill="url(#nsd-face)"/>
         <path d="M-24,-5 Q0,40 24,-5" stroke="#d9b65c" stroke-width="2.2" fill="none"/><circle cx="0" cy="32" r="3.6" fill="#ecc96a"/>
         ${shadeLayers}
@@ -209,27 +257,41 @@ window.CG = window.CG || {};
       <path d="M-44,-16 L-6,22 L-27,34 L-55,0 Z" fill="${shade(o.main, 0.14)}"/><path d="M44,-16 L6,22 L27,34 L55,0 Z" fill="${shade(o.main, 0.06)}"/>`;
   }
 
-  function eyeMarkup(x, female) {
+  function eyeMarkup(x, female, iris) {
     const flick = female ? `<path d="M${x < 0 ? "-11,-1 l-5,-3.5" : "11,-1 l5,-3.5"}" stroke="#1b120d" stroke-width="2.2" stroke-linecap="round"/>` : "";
     return `<g class="eye" data-x="${x}" transform="translate(${x} -122)">
       <ellipse rx="10" ry="5.7" fill="#f1ece4"/>
-      <g clip-path="url(#nsd-eyeclip)"><g class="iris"><circle r="5.2" fill="#3b2619" stroke="#160c06" stroke-width="1"/><circle r="2.5" fill="#0b0705"/><circle cx="1.7" cy="-1.7" r="1.4" fill="#fff" opacity=".9"/></g></g>
+      <g clip-path="url(#nsd-eyeclip)"><g class="iris"><circle r="5.2" fill="${iris}" stroke="${shade(iris, -0.55)}" stroke-width="1"/><circle r="2.5" fill="#0b0705"/><circle cx="1.7" cy="-1.7" r="1.4" fill="#fff" opacity=".9"/></g></g>
       <path d="M-11,-6.5 C-5,-11.5 5,-11.5 11,-6.5" stroke="#000" stroke-opacity=".16" stroke-width="1.6" fill="none"/>
       <path d="M-11.5,0.5 C-6,-8 6,-8 11.5,0.5" stroke="#1b120d" stroke-width="${female ? 3.2 : 2.5}" fill="none" stroke-linecap="round"/>
       <path d="M-8,4.8 C-3,6.8 3,6.8 8,4.8" stroke="#000" stroke-opacity=".16" stroke-width="1.4" fill="none"/>${flick}</g>`;
   }
 
+  function hairPaths(d, hc, tex, op) {
+    if (!d) return "";
+    const texOp = luma(hc) > 0.25 ? 0.35 : luma(hc) > 0.15 ? 0.6 : 1; // texture fades on light hair
+    return `<g${op ? ` opacity="${op}"` : ""}><path d="${d}" fill="${hc}" filter="url(#nsd-hairsoft)"/><path d="${d}" fill="url(#nsd-${tex || "coil"})" opacity="${texOp}"/><path d="${d}" fill="url(#nsd-hair)"/></g>`;
+  }
+
   function headMarkup(sp) {
-    const hc = sp.hairColor, female = sp.gender === "F";
-    const lip = female ? { up: "#8a3f4b", lo: "#9e4b58", line: "#4a1d24" } : { up: "#76402f", lo: "#875041", line: "#45221a" };
-    const back = HAIR_BACK[sp.hair] ? `<path d="${HAIR_BACK[sp.hair]}" fill="${hc}" filter="url(#nsd-hairsoft)"/><path d="${HAIR_BACK[sp.hair]}" fill="url(#nsd-hair)"/>` : "";
-    const beard = sp.beard ? `<path d="M-55,-112 C-54,-80 -36,-50 0,-46 C36,-50 54,-80 55,-112 C50,-96 44,-84 34,-82 C24,-90 12,-88 0,-86 C-12,-88 -24,-90 -34,-82 C-44,-84 -50,-96 -55,-112 Z" fill="${hc}" opacity=".55"/><path d="M-20,-79 C-10,-86 10,-86 20,-79 C12,-82 -12,-82 -20,-79 Z" fill="${hc}" opacity=".7"/>` : "";
+    const hc = sp.hairColor, female = sp.gender === "F", K = sp.skin, lip = K.lip;
+    const H = HAIR[sp.hair] || HAIR.short;
+    const brow = luma(hc) > 0.3 ? shade(hc, -0.3) : hc;
     const temples = sp.gray ? `<path d="M-58,-132 C-57,-150 -54,-158 -50,-162 L-49,-136 Z M58,-132 C57,-150 54,-158 50,-162 L49,-136 Z" fill="#8d8781"/>` : "";
+    // Parts that change when a cap goes on are drawn twice and toggled.
+    const twice = (fn) => {
+      if (!H.cap) return fn(H);
+      const a = fn(H), b = fn(Object.assign({}, H, H.cap));
+      return a === b ? a : `<g class="hair-free">${a}</g><g class="hair-capped" style="display:none">${b}</g>`;
+    };
+    const back = twice((v) => (v.back ? hairPaths(v.back, hc, v.tex, v.op) + (v.backDeco ? v.backDeco(hc) : "") : ""));
+    const front = twice((v) => hairPaths(v.front, hc, v.tex, v.op) + temples + (v.deco ? v.deco(K, hc) : ""));
+    const beard = sp.beard ? `<path d="M-55,-112 C-54,-80 -36,-50 0,-46 C36,-50 54,-80 55,-112 C50,-96 44,-84 34,-82 C24,-90 12,-88 0,-86 C-12,-88 -24,-90 -34,-82 C-44,-84 -50,-96 -55,-112 Z" fill="${hc}" opacity=".55"/><path d="M-20,-79 C-10,-86 10,-86 20,-79 C12,-82 -12,-82 -20,-79 Z" fill="${hc}" opacity=".7"/>` : "";
     const blush = female ? `<ellipse cx="-31" cy="-95" rx="12" ry="7" fill="#e0707a" opacity=".16"/><ellipse cx="31" cy="-95" rx="12" ry="7" fill="#e0707a" opacity=".16"/>` : "";
     return `${back}
-      <g class="ears"><ellipse cx="-56" cy="-118" rx="11" ry="20" fill="${SKIN.shade}"/><ellipse cx="56" cy="-118" rx="11" ry="20" fill="${SKIN.shade}"/>
+      <g class="ears"><ellipse cx="-56" cy="-118" rx="11" ry="20" fill="${K.shade}"/><ellipse cx="56" cy="-118" rx="11" ry="20" fill="${K.shade}"/>
         <ellipse cx="-56" cy="-117" rx="5" ry="11" fill="#000" fill-opacity=".14"/><ellipse cx="56" cy="-117" rx="5" ry="11" fill="#000" fill-opacity=".14"/></g>
-      <path d="${FACE}" fill="${SKIN.base}"/><path d="${FACE}" fill="url(#nsd-face)"/>
+      <path d="${FACE}" fill="${K.base}"/><path d="${FACE}" fill="url(#nsd-face)"/>
       <path d="${FACE}" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="2"/>
       <ellipse cx="-30" cy="-104" rx="13" ry="8" fill="#fff" opacity=".07"/><ellipse cx="35" cy="-100" rx="14" ry="13" fill="#000" opacity=".06"/>
       <ellipse cx="-12" cy="-170" rx="24" ry="10" fill="#fff" opacity=".07"/><ellipse cx="0" cy="-55" rx="11" ry="5" fill="#fff" opacity=".06"/>
@@ -237,8 +299,8 @@ window.CG = window.CG || {};
       <g class="feat">
         <ellipse cx="-21" cy="-127" rx="17" ry="10" fill="#000" opacity=".08"/><ellipse cx="21" cy="-127" rx="17" ry="10" fill="#000" opacity=".11"/>
         <path d="M-15,-96 C-23,-88 -25,-80 -22,-71 M15,-96 C23,-88 25,-80 22,-71" stroke="#000" stroke-opacity=".08" stroke-width="2.5" fill="none"/>
-        <g class="brows"><path d="M-33,-136 Q-22,-143 -9,-139" stroke="${hc}" stroke-width="${female ? 4 : 5.5}" fill="none" stroke-linecap="round"/><path d="M33,-136 Q22,-143 9,-139" stroke="${hc}" stroke-width="${female ? 4 : 5.5}" fill="none" stroke-linecap="round"/></g>
-        ${eyeMarkup(-21, female)}${eyeMarkup(21, female)}
+        <g class="brows"><path d="M-33,-136 Q-22,-143 -9,-139" stroke="${brow}" stroke-width="${female ? 4 : 5.5}" fill="none" stroke-linecap="round"/><path d="M33,-136 Q22,-143 9,-139" stroke="${brow}" stroke-width="${female ? 4 : 5.5}" fill="none" stroke-linecap="round"/></g>
+        ${eyeMarkup(-21, female, sp.eyes)}${eyeMarkup(21, female, sp.eyes)}
         <path d="M-3,-132 C-4,-120 -5,-110 -5,-101" stroke="#fff" stroke-opacity=".1" stroke-width="3" fill="none" stroke-linecap="round"/>
         <path d="M4,-126 C7,-114 10,-104 12,-97" stroke="#000" stroke-opacity=".14" stroke-width="3" fill="none"/>
         <path d="M-13,-93 C-17.5,-98 -14,-104.5 -8,-103.5 M13,-93 C17.5,-98 14,-104.5 8,-103.5" stroke="#000" stroke-opacity=".25" stroke-width="2.2" fill="none" stroke-linecap="round"/>
@@ -249,16 +311,14 @@ window.CG = window.CG || {};
         ${beard}
         ${Object.keys(MOUTHS).map((m) => `<g class="mouth" data-m="${m}" ${m === "neutral" ? "" : 'style="display:none"'}>${MOUTHS[m](lip)}</g>`).join("")}
       </g>
-      <path d="${HAIR[sp.hair]}" fill="${hc}" filter="url(#nsd-hairsoft)"/><path d="${HAIR[sp.hair]}" fill="url(#nsd-coil)"/><path d="${HAIR[sp.hair]}" fill="url(#nsd-hair)"/>${temples}
-      ${sp.hair === "fade" ? `<path d="M-58,-128 C-58,-146 -55,-156 -50,-162 L-45,-150 L-47,-128 Z M58,-128 C58,-146 55,-156 50,-162 L45,-150 L47,-128 Z" fill="${SKIN.base}" opacity=".45"/>` : ""}
-      ${sp.hair === "long" ? `<path d="M-40,-150 C-54,-120 -60,-60 -66,0 M-30,-160 C-40,-130 -46,-80 -48,-20 M40,-170 C56,-130 60,-60 64,0" stroke="#fff" stroke-opacity=".06" stroke-width="3" fill="none"/>` : ""}
+      ${front}
       <path class="capshade" d="M-58,-150 C-30,-132 30,-132 58,-150 L58,-118 C30,-100 -30,-100 -58,-118 Z" fill="#000" opacity="0" filter="url(#nsd-soft3)"/>
       <g class="capslot" transform="translate(0 -150)"></g>`;
   }
 
   function makePerson(bodies, sp, R) {
     const g = svg("g", { transform: `translate(${sp.x} ${sp.y}) scale(${sp.s})` }, bodies);
-    const neck = `<path d="M-25,-84 L-27,-2 C-12,8 12,8 27,-2 L25,-84 Z" fill="${SKIN.base}"/><path d="M-25,-84 L-27,-2 C-12,8 12,8 27,-2 L25,-84 Z" fill="url(#nsd-face)"/>
+    const neck = `<path d="M-25,-84 L-27,-2 C-12,8 12,8 27,-2 L25,-84 Z" fill="${sp.skin.base}"/><path d="M-25,-84 L-27,-2 C-12,8 12,8 27,-2 L25,-84 Z" fill="url(#nsd-face)"/>
       <path d="M-26,-64 C-10,-40 10,-40 26,-64 L26,-30 C10,-20 -10,-20 -26,-30 Z" fill="#000" opacity=".24"/>
       <path d="M-13,-50 C-11,-34 -12,-18 -17,-4 M13,-50 C11,-34 12,-18 17,-4" stroke="#000" stroke-opacity=".08" stroke-width="3" fill="none"/>
       ${sp.gender === "M" ? `<ellipse cx="0" cy="-36" rx="5" ry="7" fill="#fff" opacity=".06"/>` : ""}`;
@@ -273,9 +333,55 @@ window.CG = window.CG || {};
       eyes: [...head.querySelectorAll(".eye")], irises: [...head.querySelectorAll(".iris")],
       mouths: [...head.querySelectorAll(".mouth")], capshade: head.querySelector(".capshade"), capslot: head.querySelector(".capslot"),
       expr: "neutral", blinks: [],
+      hairFree: [...head.querySelectorAll(".hair-free")], hairCapped: [...head.querySelectorAll(".hair-capped")], capped: false,
     };
     for (let t = 0.6 + R() * 2; t < 60; t += 2.2 + R() * 3.4) P.blinks.push(t);
     return P;
+  }
+
+  // When a cap goes on, big hair squashes under it and buns disappear.
+  function setCapped(P, on) {
+    if (P.capped === on) return;
+    P.capped = on;
+    for (const e of P.hairFree) e.style.display = on ? "none" : "";
+    for (const e of P.hairCapped) e.style.display = on ? "" : "none";
+  }
+
+  // The athlete as drawn from their saved look.
+  function kidLook(look, gender) {
+    return { hair: look.hair, hairColor: lookColor("hairColor", look.hairColor), eyes: lookColor("eyes", look.eyes), skin: skinOf(lookColor("skin", look.skin), gender === "F") };
+  }
+  const kidOutfit = (o) => ({ type: "letterman", main: o.hs1, trim: o.hs2, letter: o.hsShort.charAt(0).toUpperCase() });
+
+  // Parents: skin tones on either side of yours (or the same), hair colors near yours, their own styles.
+  function familyLooks(look, R) {
+    const near = (list, id, d) => { const L = CG.LOOK[list], i = Math.max(0, L.findIndex((x) => x[0] === id)); return L[clamp(i + d, 0, L.length - 1)][2]; };
+    const spread = R() < 0.4 ? 0 : 1, dir = R() < 0.5 ? -1 : 1;
+    const hairStep = () => (R() < 0.5 ? 0 : R() < 0.5 ? -1 : 1);
+    const eyes = lookColor("eyes", look.eyes);
+    return {
+      mom: { hair: ["long", "bob", "bun", "long"][Math.floor(R() * 4)], hairColor: near("hairColor", look.hairColor, hairStep()), eyes, skin: skinOf(near("skin", look.skin, -spread * dir), true) },
+      dad: { hair: R() < 0.6 ? "short" : "buzz", hairColor: near("hairColor", look.hairColor, hairStep()), eyes: R() < 0.5 ? eyes : lookColor("eyes", "brown"), skin: skinOf(near("skin", look.skin, spread * dir), false) },
+    };
+  }
+
+  // High school colors come from the school's name, so they stay the same all game.
+  const HS_COLORS = [["#14305e", "#f2b707"], ["#6d1a2a", "#e9e4d6"], ["#1c4a33", "#f1c232"], ["#1f48a8", "#ffffff"], ["#1a1a1a", "#d4a017"], ["#45266f", "#f0c419"], ["#a8431a", "#f4f4f4"], ["#9e1b25", "#c9ced6"]];
+  const hsColors = (name) => HS_COLORS[hash(name || "x") % HS_COLORS.length];
+  const hsShortName = (name) => (name || "Central").replace(/\b(high school|high|h\.?s\.?|school|secondary|senior)\b\.?/gi, "").replace(/\s+/g, " ").trim() || name || "Central";
+
+  // Head-and-shoulders portrait (SVG markup) of a player, for the builder and the player card.
+  // Each portrait gets its own ids so several can share a page with the broadcast.
+  let portraitN = 0;
+  // crop "head" frames just the face, for round avatars.
+  function portrait(p, crop) {
+    const look = CG.lookOf(p), gender = p.gender || "M";
+    const [hs1, hs2] = hsColors(p.hsName);
+    const sp = Object.assign({ x: 0, y: 0, s: 1, wf: gender === "F" ? 0.9 : 1, gender, outfit: { type: "letterman", main: hs1, trim: hs2, letter: hsShortName(p.hsName).charAt(0).toUpperCase() } }, kidLook(look, gender));
+    const neck = `<path d="M-25,-84 L-27,-2 C-12,8 12,8 27,-2 L25,-84 Z" fill="${sp.skin.base}"/><path d="M-25,-84 L-27,-2 C-12,8 12,8 27,-2 L25,-84 Z" fill="url(#nsd-face)"/><path d="M-26,-64 C-10,-40 10,-40 26,-64 L26,-30 C10,-20 -10,-20 -26,-30 Z" fill="#000" opacity=".24"/>`;
+    const id = `pt${++portraitN}-`;
+    const body = `<defs>${PERSON_DEFS}</defs>${neck}${torsoMarkup(sp)}<g>${headMarkup(sp)}</g>`.replace(/nsd-/g, id);
+    return `<svg class="portrait" viewBox="${crop === "head" ? "-112 -258 224 224" : "-150 -268 300 300"}" aria-hidden="true">${body}</svg>`;
   }
 
   function posePerson(P, st, t) {
@@ -297,20 +403,20 @@ window.CG = window.CG || {};
   }
 
   // Hands are drawn pointing down their local +y axis, wrist at the origin.
-  function handMarkup(m) {
+  function handMarkup(m, K) {
     const mx = (v) => f1(v * m);
     // back of the hand + four fingers (pinky on the outside), knuckles, nails
     const hand = `M${mx(-19)},0 C${mx(-24)},16 ${mx(-27)},32 ${mx(-26)},46 L${mx(-25)},68 C${mx(-25)},77 ${mx(-17)},78 ${mx(-16)},70 L${mx(-15)},55 L${mx(-14)},80 C${mx(-13)},89 ${mx(-3)},89 ${mx(-3)},80 L${mx(-3)},57 L${mx(-2)},84 C${mx(-1)},93 ${mx(10)},93 ${mx(10)},84 L${mx(10)},56 L${mx(11)},79 C${mx(12)},88 ${mx(22)},88 ${mx(22)},79 L${mx(22)},50 C${mx(24)},36 ${mx(22)},16 ${mx(19)},0 Z`;
     const fist = "M-24,0 C-28,20 -27,44 -18,56 C-9,64 9,64 18,56 C27,44 28,20 24,0 C14,-6 -14,-6 -24,0 Z";
-    return `<g class="h-open"><path d="${hand}" fill="${SKIN.base}" stroke="${SKIN.shade}" stroke-width="1.6" stroke-linejoin="round"/><path d="${hand}" fill="url(#nsd-face)"/>
+    return `<g class="h-open"><path d="${hand}" fill="${K.base}" stroke="${K.shade}" stroke-width="1.6" stroke-linejoin="round"/><path d="${hand}" fill="url(#nsd-face)"/>
         <path d="M${mx(-19)},46 Q${mx(-9)},51 ${mx(3)},50 Q${mx(13)},50 ${mx(21)},46" stroke="#000" stroke-opacity=".12" stroke-width="2" fill="none"/>
         <path d="M${mx(-14)},18 L${mx(-15)},44 M${mx(-3)},16 L${mx(-3)},46 M${mx(9)},16 L${mx(10)},46" stroke="#fff" stroke-opacity=".07" stroke-width="3" stroke-linecap="round"/>
-        <g fill="#e8c4ad" opacity=".55"><ellipse cx="${mx(-8.5)}" cy="81" rx="3.6" ry="4.5"/><ellipse cx="${mx(4)}" cy="85" rx="3.8" ry="4.8"/><ellipse cx="${mx(16.5)}" cy="80" rx="3.4" ry="4.4"/></g>
-        <path d="M${mx(18)},8 C${mx(32)},16 ${mx(40)},34 ${mx(35)},50 C${mx(32)},57 ${mx(24)},53 ${mx(22)},44 C${mx(21)},34 ${mx(19)},22 ${mx(17)},14 Z" fill="${SKIN.base}" stroke="${SKIN.shade}" stroke-width="1.6"/>
+        <g fill="${K.nail}" opacity=".55"><ellipse cx="${mx(-8.5)}" cy="81" rx="3.6" ry="4.5"/><ellipse cx="${mx(4)}" cy="85" rx="3.8" ry="4.8"/><ellipse cx="${mx(16.5)}" cy="80" rx="3.4" ry="4.4"/></g>
+        <path d="M${mx(18)},8 C${mx(32)},16 ${mx(40)},34 ${mx(35)},50 C${mx(32)},57 ${mx(24)},53 ${mx(22)},44 C${mx(21)},34 ${mx(19)},22 ${mx(17)},14 Z" fill="${K.base}" stroke="${K.shade}" stroke-width="1.6"/>
         <path d="M${mx(18)},8 C${mx(32)},16 ${mx(40)},34 ${mx(35)},50 C${mx(32)},57 ${mx(24)},53 ${mx(22)},44 Z" fill="#000" opacity=".1"/></g>
-      <g class="h-fist" style="display:none"><path d="${fist}" fill="${SKIN.base}"/><path d="${fist}" fill="url(#nsd-face)"/>
+      <g class="h-fist" style="display:none"><path d="${fist}" fill="${K.base}"/><path d="${fist}" fill="url(#nsd-face)"/>
         <path d="M-18,52 Q-12,60 -6,53 Q0,61 6,53 Q12,60 18,52" stroke="#000" stroke-opacity=".2" stroke-width="2" fill="none"/>
-        <path d="M${-20 * m},30 C${-6 * m},25 ${10 * m},30 ${18 * m},41" stroke="${SKIN.shade}" stroke-width="10" stroke-linecap="round" fill="none"/></g>`;
+        <path d="M${-20 * m},30 C${-6 * m},25 ${10 * m},30 ${18 * m},41" stroke="${K.shade}" stroke-width="10" stroke-linecap="round" fill="none"/></g>`;
   }
 
   function makeArm(parent, P, side, look) {
@@ -331,7 +437,7 @@ window.CG = window.CG || {};
       arm.stripe = svg("path", { fill: look.cuff[1] }, g);
       arm.stripe2 = svg("path", { fill: look.cuff[1] }, g);
     }
-    arm.hand = group(g, handMarkup(-side));
+    arm.hand = group(g, handMarkup(-side, sp.skin));
     arm.shadow = svg("ellipse", { rx: 46 * sc, ry: 10 * sc, fill: "url(#nsd-soft)", opacity: 0 }, parent.parentNode.querySelector(".shadows"));
     arm.open = arm.hand.querySelector(".h-open");
     arm.fistEl = arm.hand.querySelector(".h-fist");
@@ -446,20 +552,24 @@ window.CG = window.CG || {};
   }
 
   // ================= THE SCENE =================
+  // Gradients, patterns and filters a person needs (shared by the broadcast and the builder portrait).
+  const PERSON_DEFS = `<linearGradient id="nsd-face" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".72" stop-color="#000" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+<linearGradient id="nsd-torso" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+<linearGradient id="nsd-torso-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#000" stop-opacity=".06"/><stop offset=".82" stop-color="#000" stop-opacity=".5"/></linearGradient>
+<linearGradient id="nsd-hair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+<clipPath id="nsd-eyeclip"><ellipse rx="10" ry="5.7"/></clipPath>
+<filter id="nsd-soft3" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="nsd-hairsoft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.9"/></filter>
+<pattern id="nsd-coil" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#fff" fill-opacity=".08"/><circle cx="5.5" cy="5" r="1.1" fill="#000" fill-opacity=".25"/></pattern>
+<pattern id="nsd-curl" width="12" height="11" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2.6" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="1.4"/><circle cx="9" cy="8.5" r="2.6" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.4"/></pattern>
+<pattern id="nsd-wool" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0,6 L6,0" stroke="#fff" stroke-opacity=".035" stroke-width="2"/><path d="M0,0 L6,6" stroke="#000" stroke-opacity=".06" stroke-width="1.5"/></pattern>`;
+
   function defsMarkup(o) {
     return `<defs>
-      <linearGradient id="nsd-face" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".13"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".72" stop-color="#000" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
-      <linearGradient id="nsd-torso" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
-      <linearGradient id="nsd-torso-v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#000" stop-opacity=".06"/><stop offset=".82" stop-color="#000" stop-opacity=".5"/></linearGradient>
-      <linearGradient id="nsd-hair" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+      ${PERSON_DEFS}
       <linearGradient id="nsd-cap-x" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset=".22" stop-color="#fff" stop-opacity=".12"/><stop offset=".5" stop-color="#fff" stop-opacity=".03"/><stop offset=".8" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
       <linearGradient id="nsd-cap-y" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
       <radialGradient id="nsd-soft"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-      <clipPath id="nsd-eyeclip"><ellipse rx="10" ry="5.7"/></clipPath>
-      <filter id="nsd-soft3" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
-      <filter id="nsd-hairsoft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="0.9"/></filter>
-      <pattern id="nsd-coil" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#fff" fill-opacity=".08"/><circle cx="5.5" cy="5" r="1.1" fill="#000" fill-opacity=".25"/></pattern>
-      <pattern id="nsd-wool" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0,6 L6,0" stroke="#fff" stroke-opacity=".035" stroke-width="2"/><path d="M0,0 L6,6" stroke="#000" stroke-opacity=".06" stroke-width="1.5"/></pattern>
       <linearGradient id="nsd-clothtop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(o.cloth, 0.1)}"/><stop offset="1" stop-color="${shade(o.cloth, -0.05)}"/></linearGradient>
       <linearGradient id="nsd-folds" gradientUnits="userSpaceOnUse" x1="0" x2="120" spreadMethod="reflect"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
       <linearGradient id="nsd-skirtv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".12" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
@@ -582,8 +692,8 @@ window.CG = window.CG || {};
         <radialGradient id="nsd-docvig" cx=".5" cy=".55" r=".8"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".65"/></radialGradient>
         <filter id="nsd-papershadow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
         <linearGradient id="nsd-paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffefb"/><stop offset="1" stop-color="#ebe8e1"/></linearGradient>
-        <linearGradient id="nsd-skin2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${SKIN.light}"/><stop offset=".6" stop-color="${SKIN.base}"/><stop offset="1" stop-color="${SKIN.shade}"/></linearGradient>
-        <radialGradient id="nsd-skin3" cx=".35" cy=".3"><stop offset="0" stop-color="${SKIN.light}"/><stop offset="1" stop-color="${SKIN.shade}"/></radialGradient>
+        <linearGradient id="nsd-skin2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${o.skin.light}"/><stop offset=".6" stop-color="${o.skin.base}"/><stop offset="1" stop-color="${o.skin.shade}"/></linearGradient>
+        <radialGradient id="nsd-skin3" cx=".35" cy=".3"><stop offset="0" stop-color="${o.skin.light}"/><stop offset="1" stop-color="${o.skin.shade}"/></radialGradient>
         <filter id="nsd-handshadow" x="-40%" y="-40%" width="180%" height="180%"><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .4 0"/><feGaussianBlur stdDeviation="10"/></filter>
         <linearGradient id="nsd-sleeve2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff8e8"/><stop offset="1" stop-color="#c9bc9e"/></linearGradient>
         <clipPath id="nsd-sigclip"><rect class="nsd-sigrect" x="480" y="560" width="0" height="180"/></clipPath>
@@ -620,23 +730,23 @@ window.CG = window.CG || {};
             <path d="M330,250 C380,300 420,330 470,350 M300,330 C350,370 400,400 450,410 M380,420 C420,450 470,470 520,480" stroke="#8c7d5e" stroke-opacity=".28" stroke-width="5" fill="none" stroke-linecap="round"/>
             <path d="${cap(236, 234, 326, 326, 178, 190)}" fill="${o.hs1}"/>
             <path d="${cap(266, 264, 282, 281, 184, 185)}" fill="${o.hs2}"/><path d="${cap(292, 291, 306, 305, 186, 187)}" fill="${o.hs2}"/>
-            <g fill="url(#nsd-skin3)" stroke="${SKIN.shade}" stroke-width="2"><ellipse cx="56" cy="124" rx="30" ry="25"/><ellipse cx="76" cy="166" rx="30" ry="25"/><ellipse cx="110" cy="204" rx="27" ry="23"/></g>
+            <g fill="url(#nsd-skin3)" stroke="${o.skin.shade}" stroke-width="2"><ellipse cx="56" cy="124" rx="30" ry="25"/><ellipse cx="76" cy="166" rx="30" ry="25"/><ellipse cx="110" cy="204" rx="27" ry="23"/></g>
             <path d="M34,128 C44,146 62,154 82,150 M52,170 C64,186 84,192 102,188" stroke="#000" stroke-opacity=".18" stroke-width="3" fill="none"/>
-            <path d="M272,186 C300,252 252,306 190,296 C122,284 70,216 60,140 C54,86 96,52 150,62 C214,74 256,124 272,186 Z" fill="url(#nsd-skin2)" stroke="${SKIN.shade}" stroke-width="2"/>
+            <path d="M272,186 C300,252 252,306 190,296 C122,284 70,216 60,140 C54,86 96,52 150,62 C214,74 256,124 272,186 Z" fill="url(#nsd-skin2)" stroke="${o.skin.shade}" stroke-width="2"/>
             <path d="M232,238 C200,180 175,120 152,74 M214,256 C180,210 150,160 120,104 M190,268 C160,236 128,200 98,150" stroke="#fff" stroke-opacity=".08" stroke-width="5" fill="none" stroke-linecap="round"/>
             <g fill="#fff" opacity=".12"><ellipse cx="150" cy="72" rx="14" ry="9" transform="rotate(30 150 72)"/><ellipse cx="114" cy="104" rx="12" ry="8" transform="rotate(40 114 104)"/><ellipse cx="92" cy="146" rx="11" ry="7" transform="rotate(55 92 146)"/></g>
-            <path d="${cap(172, 134, 42, 60, 48, 31)}" fill="${SKIN.base}" stroke="${SKIN.shade}" stroke-width="2"/>
+            <path d="${cap(172, 134, 42, 60, 48, 31)}" fill="${o.skin.base}" stroke="${o.skin.shade}" stroke-width="2"/>
             <path d="M118,92 C114,104 110,112 104,118" stroke="#000" stroke-opacity=".16" stroke-width="3" fill="none"/>
-            <ellipse cx="44" cy="58" rx="12" ry="9" fill="#e6c2ab" transform="rotate(28 44 58)"/>
+            <ellipse cx="44" cy="58" rx="12" ry="9" fill="${o.skin.nail}" transform="rotate(28 44 58)"/>
             <line x1="2" y1="2" x2="18" y2="14" stroke="#c9ced6" stroke-width="8" stroke-linecap="round"/>
             <line x1="16" y1="13" x2="74" y2="58" stroke="#1a1a1a" stroke-width="21" stroke-linecap="round"/>
             <line x1="74" y1="58" x2="236" y2="186" stroke="${o.team}" stroke-width="19" stroke-linecap="round"/>
             <line x1="80" y1="58" x2="232" y2="178" stroke="#fff" stroke-opacity=".3" stroke-width="5" stroke-linecap="round"/>
             <line x1="150" y1="104" x2="222" y2="161" stroke="url(#nsd-metal)" stroke-width="5"/>
-            <path d="${cap(186, 84, 58, 27, 44, 29)}" fill="${SKIN.base}" stroke="${SKIN.shade}" stroke-width="2"/>
+            <path d="${cap(186, 84, 58, 27, 44, 29)}" fill="${o.skin.base}" stroke="${o.skin.shade}" stroke-width="2"/>
             <path d="${cap(186, 84, 58, 27, 44, 29)}" fill="url(#nsd-face)"/>
             <path d="M132,48 C128,58 128,66 132,74 M96,34 C92,42 92,50 96,56" stroke="#000" stroke-opacity=".16" stroke-width="2.5" fill="none"/>
-            <ellipse cx="57" cy="24" rx="12" ry="9" fill="#e6c2ab" transform="rotate(24 57 24)"/>
+            <ellipse cx="57" cy="24" rx="12" ry="9" fill="${o.skin.nail}" transform="rotate(24 57 24)"/>
           </g>
         </g>
       </g>
@@ -798,18 +908,18 @@ window.CG = window.CG || {};
     const mid = layers.mid.querySelector("svg");
     const bodies = mid.querySelector(".bodies"), sortedG = mid.querySelector(".sorted"), shadowsG = mid.querySelector(".shadows");
 
-    // People: Mom on the left, Dad on the right, you in the middle.
-    const female = o.gender === "F";
+    // People: Mom on the left, Dad on the right, you in the middle. Your parents get related looks.
+    const female = o.gender === "F", fam = familyLooks(o.look, R);
     const people = {
-      mom: makePerson(bodies, { x: 366, y: 502, s: 0.93, wf: 0.9, gender: "F", hair: "long", hairColor: "#2b1a12", outfit: { type: "blouse", main: "#7a3b5e" } }, R),
-      dad: makePerson(bodies, { x: 1234, y: 498, s: 0.97, wf: 1.02, gender: "M", hair: "short", hairColor: "#1f1915", gray: true, beard: true, outfit: { type: "polo", main: o.hs1, trim: o.hs2, print: o.hsShort.toUpperCase() } }, R),
-      kid: makePerson(bodies, { x: 800, y: 480, s: 1, wf: female ? 0.9 : 1, gender: o.gender, hair: female ? "pony" : "fade", hairColor: "#17110e", outfit: { type: "letterman", main: o.hs1, trim: o.hs2, letter: o.hsShort.charAt(0).toUpperCase() } }, R),
+      mom: makePerson(bodies, Object.assign({ x: 366, y: 502, s: 0.93, wf: 0.9, gender: "F", outfit: { type: "blouse", main: "#7a3b5e" } }, fam.mom), R),
+      dad: makePerson(bodies, Object.assign({ x: 1234, y: 498, s: 0.97, wf: 1.02, gender: "M", gray: true, beard: true, outfit: { type: "polo", main: o.hs1, trim: o.hs2, print: o.hsShort.toUpperCase() } }, fam.dad), R),
+      kid: makePerson(bodies, Object.assign({ x: 800, y: 480, s: 1, wf: female ? 0.9 : 1, gender: o.gender, outfit: kidOutfit(o) }, kidLook(o.look, o.gender)), R),
     };
-    const kidLook = { upper: LEATHER, fore: LEATHER, thick: [80, 64, 48], cuff: [o.hs1, o.hs2], sheen: 0.15, creases: true };
+    const sleeve = { upper: LEATHER, fore: LEATHER, thick: [80, 64, 48], cuff: [o.hs1, o.hs2], sheen: 0.15, creases: true };
     const arms = {
-      kidL: makeArm(sortedG, people.kid, -1, kidLook), kidR: makeArm(sortedG, people.kid, 1, kidLook),
+      kidL: makeArm(sortedG, people.kid, -1, sleeve), kidR: makeArm(sortedG, people.kid, 1, sleeve),
       momL: makeArm(sortedG, people.mom, -1, { upper: "#7a3b5e", fore: "#7a3b5e", thick: [60, 48, 36], creases: true }), momR: makeArm(sortedG, people.mom, 1, { upper: "#7a3b5e", fore: "#7a3b5e", thick: [60, 48, 36], creases: true }),
-      dadL: makeArm(sortedG, people.dad, -1, { upper: o.hs1, fore: SKIN.base, thick: [74, 52, 40] }), dadR: makeArm(sortedG, people.dad, 1, { upper: o.hs1, fore: SKIN.base, thick: [74, 52, 40] }),
+      dadL: makeArm(sortedG, people.dad, -1, { upper: o.hs1, fore: people.dad.sp.skin.base, thick: [74, 52, 40] }), dadR: makeArm(sortedG, people.dad, 1, { upper: o.hs1, fore: people.dad.sp.skin.base, thick: [74, 52, 40] }),
     };
     const caps = o.capSchools.map((s, i) => {
       const g = group(sortedG, capMarkup(s), { class: "nsd-cap" });
@@ -935,6 +1045,7 @@ window.CG = window.CG || {};
           }
         });
         people.kid.capshade.setAttribute("opacity", capped ? 0.3 : 0);
+        setCapped(people.kid, capped);
 
         // the signed paper in the last shot
         if (t >= T3) {
@@ -1087,9 +1198,9 @@ window.CG = window.CG || {};
     const sport = CG.SPORTS[offer.sport];
     const entry = p.sports.find((x) => x.sport === offer.sport) || {};
     const rating = CG.Recruiting.effRating(c, offer.sport);
-    const hsShort = (p.hsName || "Central").replace(/\b(high school|high|h\.?s\.?|school|secondary|senior)\b\.?/gi, "").replace(/\s+/g, " ").trim() || p.hsName || "Central";
-    const pal = [["#14305e", "#f2b707"], ["#6d1a2a", "#e9e4d6"], ["#1c4a33", "#f1c232"], ["#1f48a8", "#ffffff"], ["#1a1a1a", "#d4a017"], ["#45266f", "#f0c419"], ["#a8431a", "#f4f4f4"], ["#9e1b25", "#c9ced6"]];
-    const [hs1, hs2] = pal[hash(p.hsName || "x") % pal.length];
+    const hsShort = hsShortName(p.hsName);
+    const [hs1, hs2] = hsColors(p.hsName);
+    const look = CG.lookOf(p);
     const team = hex(s.color, "#333333");
     let team2 = hex(s.altColor, "#ffffff");
     if (Math.abs(luma(team2) - luma(team)) < 0.15) team2 = luma(team) > 0.5 ? "#111111" : "#ffffff";
@@ -1136,6 +1247,7 @@ window.CG = window.CG || {};
 
     return {
       seed: Math.floor(R() * 1e9), first: p.firstName, last: p.lastName, fullName: `${p.firstName} ${p.lastName}`, gender: p.gender,
+      look, skin: skinOf(lookColor("skin", look.skin), p.gender === "F"),
       jersey: p.jersey !== "" && p.jersey != null ? String(p.jersey) : (entry.position || "").slice(0, 3),
       posLine: `${entry.position || ""} ${entry.position ? "· " : ""}${sportLong}`.trim(),
       stars: CG.starString(CG.stars(rating)) + (CG.nationalRank(rating) <= 1500 ? ` · No. ${CG.nationalRank(rating)} nationally` : ""),
@@ -1154,6 +1266,7 @@ window.CG = window.CG || {};
   CG.SigningDay = {
     // opts: { career, offer, school, decoys: [school, school], national, month }
     play(container, opts, onDone) { return play(container, info(opts), onDone); },
+    portrait,
     END,
   };
 })();

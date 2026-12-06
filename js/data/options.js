@@ -92,14 +92,13 @@ CG.ATTR_MAX = 99;
 CG.POINT_POOL = 450;
 
 // genders: who can play it. season: high school season. weights: how much each athletic attribute matters.
-// headcount: NCAA sports that traditionally give full scholarships.
 CG.SPORTS = {
-  football:    { name: "Football", icon: "🏈", genders: ["M"], season: "fall", positions: ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"], weights: { spd: 3, str: 3, agi: 2, end: 1, exp: 2, crd: 2 }, headcount: true },
-  basketball:  { name: "Basketball", icon: "🏀", genders: ["M", "F"], season: "winter", positions: ["PG", "SG", "SF", "PF", "C"], weights: { spd: 2, str: 1, agi: 3, end: 2, exp: 3, crd: 3 }, headcount: true },
+  football:    { name: "Football", icon: "🏈", genders: ["M"], season: "fall", positions: ["QB", "RB", "WR", "TE", "OL", "DL", "LB", "CB", "S", "K", "P"], weights: { spd: 3, str: 3, agi: 2, end: 1, exp: 2, crd: 2 } },
+  basketball:  { name: "Basketball", icon: "🏀", genders: ["M", "F"], season: "winter", positions: ["PG", "SG", "SF", "PF", "C"], weights: { spd: 2, str: 1, agi: 3, end: 2, exp: 3, crd: 3 } },
   baseball:    { name: "Baseball", icon: "⚾", genders: ["M"], season: "spring", positions: ["P", "C", "1B", "2B", "SS", "3B", "OF"], weights: { spd: 1, str: 2, agi: 2, end: 1, exp: 2, crd: 4 } },
   softball:    { name: "Softball", icon: "🥎", genders: ["F"], season: "spring", positions: ["P", "C", "1B", "2B", "SS", "3B", "OF"], weights: { spd: 1, str: 2, agi: 2, end: 1, exp: 2, crd: 4 } },
   soccer:      { name: "Soccer", icon: "⚽", genders: ["M", "F"], season: "fall", positions: ["GK", "DEF", "MID", "FWD"], weights: { spd: 3, str: 1, agi: 3, end: 3, exp: 1, crd: 2 } },
-  volleyball:  { name: "Volleyball", icon: "🏐", genders: ["M", "F"], season: "fall", positions: ["OH", "MB", "OPP", "S", "L/DS"], weights: { spd: 1, str: 1, agi: 2, end: 1, exp: 4, crd: 3 }, headcount: true },
+  volleyball:  { name: "Volleyball", icon: "🏐", genders: ["M", "F"], season: "fall", positions: ["OH", "MB", "OPP", "S", "L/DS"], weights: { spd: 1, str: 1, agi: 2, end: 1, exp: 4, crd: 3 } },
   track:       { name: "Track & Field", icon: "🏃", genders: ["M", "F"], season: "spring", positions: ["Sprints", "Hurdles", "Middle Distance", "Distance", "Jumps", "Throws"], weights: { spd: 4, str: 1, agi: 1, end: 2, exp: 3, crd: 1 } },
   xc:          { name: "Cross Country", icon: "👟", genders: ["M", "F"], season: "fall", positions: ["Distance"], weights: { spd: 2, str: 0, agi: 0, end: 5, exp: 0, crd: 0 } },
   wrestling:   { name: "Wrestling", icon: "🤼", genders: ["M", "F"], season: "winter", positions: ["Lightweight (125–149)", "Middleweight (157–184)", "Heavyweight (197–285)"], weights: { spd: 1, str: 4, agi: 2, end: 3, exp: 1, crd: 1 } },
@@ -109,7 +108,7 @@ CG.SPORTS = {
   lacrosse:    { name: "Lacrosse", icon: "🥍", genders: ["M", "F"], season: "spring", positions: ["Attack", "Midfield", "Defense", "Goalie"], weights: { spd: 3, str: 1, agi: 2, end: 2, exp: 1, crd: 3 } },
   hockey:      { name: "Ice Hockey", icon: "🏒", genders: ["M", "F"], season: "winter", positions: ["C", "W", "D", "G"], weights: { spd: 3, str: 2, agi: 2, end: 2, exp: 1, crd: 2 } },
   fieldhockey: { name: "Field Hockey", icon: "🏑", genders: ["F"], season: "fall", positions: ["Forward", "Midfield", "Back", "Goalie"], weights: { spd: 3, str: 1, agi: 3, end: 3, exp: 1, crd: 3 } },
-  gymnastics:  { name: "Gymnastics", icon: "🤸", genders: ["M", "F"], season: "winter", positions: ["All-Around", "Vault", "Bars", "Beam", "Floor"], weights: { spd: 0, str: 2, agi: 4, end: 1, exp: 3, crd: 3 }, headcount: true },
+  gymnastics:  { name: "Gymnastics", icon: "🤸", genders: ["M", "F"], season: "winter", positions: ["All-Around", "Vault", "Bars", "Beam", "Floor"], weights: { spd: 0, str: 2, agi: 4, end: 1, exp: 3, crd: 3 } },
   rowing:      { name: "Rowing", icon: "🚣", genders: ["M", "F"], season: "spring", positions: ["Rower", "Coxswain"], weights: { spd: 0, str: 3, agi: 0, end: 4, exp: 1, crd: 1 } }
 };
 CG.MAX_SPORTS = 3;
@@ -137,6 +136,40 @@ CG.GAMES_PER_MONTH = { football: 3, basketball: 5, baseball: 6, softball: 6, soc
   wrestling: 4, swimming: 2, tennis: 4, golf: 2, lacrosse: 4, hockey: 4, fieldhockey: 4, gymnastics: 2, rowing: 2 };
 
 CG.SAT_MONTHS = [0, 2, 3, 4, 7, 9, 10];         // Aug, Oct, Nov, Dec, Mar, May, Jun
+// NCAA division of a school record (D1 records predate the field).
+CG.divisionOf = (school) => (school && school.division) || "D1";
+
+// Appearance: drawn in the builder's portrait and the signing day broadcast.
+// Each entry is [id, label, color]; hairstyles are [id, label].
+CG.LOOK = {
+  skin: [
+    ["porcelain", "Porcelain", "#f0d2bd"], ["fair", "Fair", "#e6bc9c"], ["light", "Light", "#d6a37f"], ["olive", "Olive", "#c19066"],
+    ["tan", "Tan", "#ad7a55"], ["brown", "Brown", "#9c6b4e"], ["dark", "Dark brown", "#7b4c34"], ["deep", "Deep", "#5b3626"],
+  ],
+  hair: [
+    ["fade", "Fade"], ["buzz", "Buzz cut"], ["short", "Short"], ["curls", "Curls"], ["afro", "Afro"], ["locs", "Locs"],
+    ["pony", "Ponytail"], ["bun", "Bun"], ["bob", "Bob"], ["long", "Long"], ["braids", "Braids"],
+  ],
+  hairColor: [
+    ["black", "Black", "#17110e"], ["darkbrown", "Dark brown", "#33211a"], ["brown", "Brown", "#5a3a26"], ["auburn", "Auburn", "#7d3b1f"],
+    ["red", "Red", "#a4532a"], ["blonde", "Blonde", "#c79d5e"], ["platinum", "Light blonde", "#dcc28e"],
+  ],
+  eyes: [
+    ["brown", "Brown", "#3b2619"], ["darkbrown", "Dark brown", "#22150d"], ["hazel", "Hazel", "#6b5428"],
+    ["green", "Green", "#4b6b3a"], ["blue", "Blue", "#3f6f9e"], ["gray", "Gray", "#6b7680"],
+  ],
+};
+CG.defaultLook = (gender) => ({ skin: "brown", hair: gender === "F" ? "pony" : "fade", hairColor: "black", eyes: "brown" });
+// A player's look, filling in anything missing (careers saved before the appearance step).
+CG.lookOf = (p) => {
+  const d = CG.defaultLook(p && p.gender), l = (p && p.look) || {};
+  const pick = (list, v, fb) => (list.some((x) => x[0] === v) ? v : fb);
+  return {
+    skin: pick(CG.LOOK.skin, l.skin, d.skin), hair: pick(CG.LOOK.hair, l.hair, d.hair),
+    hairColor: pick(CG.LOOK.hairColor, l.hairColor, d.hairColor), eyes: pick(CG.LOOK.eyes, l.eyes, d.eyes),
+  };
+};
+
 CG.KEY_DATES = {
   counselor: 12,          // senior August: counselor meetings start, applications open
   earlyDeadline: 14,      // apps listed as ED/EA are sent at the end of October (Nov 1 deadline)

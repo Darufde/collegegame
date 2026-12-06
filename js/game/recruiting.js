@@ -12,8 +12,10 @@ CG.Recruiting = (function () {
   function sponsors(school, sport, gender) { return !!team(school, sport, gender); }
   function strength(school, sport, gender) { const t = team(school, sport, gender); return t ? t[0] : 0; }
 
-  // The rating a program needs to offer you. Top budgets want 80+, the smallest D1 programs ~40.
+  // The rating a program needs to offer you. Top budgets want 80+, the smallest D1 programs ~40,
+  // D2 programs (strength 5-40 on the same scale) about 33-50.
   function need(school, sport, gender) { return 30 + 0.5 * strength(school, sport, gender); }
+  const division = (school) => CG.divisionOf(school);
 
   function effRating(career, sport) {
     return CG.sportRating(career.player.attrs, sport) + CG.Season.production(career, sport);
@@ -48,8 +50,19 @@ CG.Recruiting = (function () {
     else if (CG.regionOf(school.state) === CG.regionOf(p.hsState)) b += 4;
     if (school.state === p.parent1State || school.state === p.parent2State) b += 4;
     if (p.legacy === school.id) b += 6;
+    // D2 programs have small travel budgets and recruit mostly in their own region.
+    if (division(school) === "D2") b = b * 1.5 - (CG.regionOf(school.state) === CG.regionOf(p.hsState) ? 0 : 6);
     return b;
   }
+
+  // How badly a program needs your position in this recruiting class (0.4 = they're set, 1.6 = top need).
+  // Rolled once per school and sport, so it stays the same all career.
+  function rosterNeed(career, sport, id) {
+    const n = ((career.needs ||= {})[sport] ||= {});
+    if (n[id] == null) n[id] = Math.round((0.4 + 1.2 * R()) * 10) / 10;
+    return n[id];
+  }
+  function needLabel(v) { return v >= 1.25 ? "High" : v >= 0.8 ? "Medium" : "Low"; }
 
   function fitFactor(f) {
     if (f >= 0) return 1 + Math.min(f, 12) / 12;
@@ -85,12 +98,51 @@ CG.Recruiting = (function () {
     return career.offers.filter((o) => o.schoolId === schoolId && o.status === "active");
   }
 
-  function offerKind(school, sport, f) {
+  // Head-count sports give full rides; the rest split an "equivalency" budget into partial scholarships.
+  // In D1 that's FBS football, basketball, and women's volleyball, gymnastics and tennis. Every D2 sport is equivalency.
+  function headcount(school, sport, gender) {
+    if (division(school) !== "D1") return false;
+    if (sport === "football") return school.footballLevel === "FBS";
+    if (sport === "basketball") return true;
+    return gender === "F" && ["volleyball", "gymnastics", "tennis"].includes(sport);
+  }
+
+  function scholarshipLabel(pct) { return pct >= 1 ? "Full scholarship" : `${Math.round(pct * 100)}% scholarship`; }
+
+  function offerKind(career, school, sport, f) {
     if (isIvy(school)) return { kind: "support", label: "Admissions support (Ivies don't give athletic scholarships)", pct: 0 };
     if (isAcademy(school)) return { kind: "appointment", label: "Appointment support (tuition-free + service commitment)", pct: 1 };
-    const full = CG.SPORTS[sport].headcount;
-    const pct = full ? 1 : clamp(Math.round((0.35 + (f + 6) / 24) * 20) / 20, 0.25, 1);
-    return { kind: "scholarship", label: pct >= 1 ? "Full scholarship" : `${Math.round(pct * 100)}% scholarship`, pct };
+    const g = career.player.gender;
+    if (headcount(school, sport, g)) return { kind: "scholarship", label: "Full scholarship", pct: 1 };
+    // Better fits and richer programs get more of the pie. D2 budgets are thin: full rides are rare.
+    const st = strength(school, sport, g), jitter = (R() - 0.5) * 0.1;
+    const raw = division(school) === "D2"
+      ? 0.12 + Math.max(0, f + 6) / 30 * 0.55 + st / 200 + jitter
+      : 0.3 + Math.max(0, f + 6) / 24 * 0.6 + st / 400 + jitter;
+    const pct = clamp(Math.round(raw * 20) / 20, division(school) === "D2" ? 0.1 : 0.25, 1);
+    return { kind: "scholarship", label: scholarshipLabel(pct), pct };
+  }
+
+  function isCommittedTo(career, o) {
+    const c = career.committed;
+    return !!c && c.schoolId === o.schoolId && c.sport === o.sport;
+  }
+
+  function makeOffer(career, school, sport, f, events) {
+    const month = career.month;
+    const k = offerKind(career, school, sport, f);
+    const offer = { schoolId: school.id, sport, month, status: "active", f0: Math.round(f * 10) / 10, ...k };
+    // Programs with less pull often want an answer fast ("exploding" offers).
+    const st = strength(school, sport, career.player.gender);
+    if (k.kind === "scholarship" && R() < (st < 45 ? 0.2 : 0.06)) {
+      offer.expires = Math.min(month + 2 + Math.floor(R() * 3), CG.KEY_DATES.nationalSigning);
+    }
+    career.offers.push(offer);
+    events.push({ type: "offer", offer });
+    const by = offer.expires != null ? ` They want an answer by ${CG.CALENDAR[offer.expires].month} ${CG.CALENDAR[offer.expires].year}.` : "";
+    addInbox(career, { from: school.id, kind: "offer", title: `Offer from ${school.name}!`,
+      body: `${school.name} ${CG.SPORTS[sport].name} has offered you: ${k.label}.${by}` });
+    return offer;
   }
 
   function addInbox(career, msg) {
@@ -103,7 +155,15 @@ CG.Recruiting = (function () {
     const p = career.player;
     const month = career.month;
     let offersThisMonth = 0;
+    const committedTo = career.committed && CG.UI.schoolById(career.committed.schoolId);
     for (const sport in career.interest) {
+      // How many offers a prospect like you ends up with, roughly: 1-star ~3, 3-star ~14, 5-star ~40.
+      // Once you're near that, fewer of the schools that like you pull the trigger.
+      const stars = CG.stars(effRating(career, sport));
+      const target = [0, 3, 7, 14, 25, 40][stars];
+      const got = career.offers.filter((o) => o.sport === sport && o.kind !== "walkon").length;
+      const room = clamp(1 - got / target, 0.004, 1);
+      const cap = 1 + Math.floor(stars / 2);
       const map = career.interest[sport];
       const ex = exposure[sport] || 0;
       const bs = (boosts[sport]) || {};
@@ -121,27 +181,66 @@ CG.Recruiting = (function () {
         // Offers.
         if (career.signed) continue;
         const already = career.offers.some((o) => o.schoolId === id && o.sport === sport);
-        if (already || offersThisMonth >= 3) continue;
-        const early = month >= 4 || f >= 6;
-        if (map[id] >= 72 && f >= -4 && early && meetsFloor(career, school)) {
-          let prob = 0.25 + (map[id] - 72) / 60;
-          if (career.committed) prob *= 0.3;
-          if (R() < prob) {
-            const k = offerKind(school, sport, f);
-            const offer = { schoolId: id, sport, month, status: "active", ...k };
-            career.offers.push(offer);
-            offersThisMonth++;
-            events.push({ type: "offer", offer });
-            addInbox(career, { from: id, kind: "offer", title: `Offer from ${school.name}!`,
-              body: `${school.name} ${CG.SPORTS[sport].name} has offered you: ${k.label}.` });
+        if (already || offersThisMonth >= cap) continue;
+        // D1 staffs offer early; D2 staffs mostly wait to see who D1 passes on, then move the summer before senior year.
+        const open = division(school) === "D2" ? month >= 9 || f >= 8 : month >= 4 || f >= 6;
+        if (map[id] >= 72 && f >= -4 && open && meetsFloor(career, school)) {
+          let prob = (0.25 + (map[id] - 72) / 60) * rosterNeed(career, sport, id) * room;
+          // Programs far below your level rarely spend an offer on someone they can't land.
+          if (f > 18) prob *= 0.15;
+          if (committedTo) {
+            // Programs at or below your commitment's level back off; bigger ones may try to flip you.
+            if (strength(school, sport, p.gender) <= strength(committedTo, career.committed.sport, p.gender) + 5) continue;
+            prob *= 0.4;
           }
-        } else if (map[id] >= 65 && f >= -10 && f < -4 && month >= 9 && R() < 0.08) {
-          const offer = { schoolId: id, sport, month, status: "active", kind: "walkon", label: "Preferred walk-on spot", pct: 0 };
+          if (R() < prob) { makeOffer(career, school, sport, f, events); offersThisMonth++; }
+        } else if (map[id] >= 65 && f >= -10 && f < -4 && month >= 9 && !committedTo && R() < 0.08 * rosterNeed(career, sport, id)) {
+          const d2 = division(school) === "D2";
+          const offer = { schoolId: id, sport, month, status: "active", kind: "walkon", label: d2 ? "Roster spot (no athletic aid)" : "Preferred walk-on spot", pct: 0 };
           career.offers.push(offer);
           offersThisMonth++;
           events.push({ type: "offer", offer });
           addInbox(career, { from: id, kind: "offer", title: `${school.name} wants you to walk on`,
-            body: `${school.name} ${CG.SPORTS[sport].name} offered you a preferred walk-on spot: a guaranteed roster spot, no scholarship.` });
+            body: `${school.name} ${CG.SPORTS[sport].name} offered you a ${d2 ? "roster spot" : "preferred walk-on spot"}: a guaranteed place on the team, no scholarship.` });
+        }
+      }
+    }
+
+    // Offers already out: deadlines, upgrades, and re-evaluations.
+    if (!career.signed) {
+      for (const o of career.offers) {
+        if (o.status !== "active" || o.month === month) continue;
+        const school = CG.UI.schoolById(o.schoolId);
+        const mine = isCommittedTo(career, o);
+        if (o.expires != null && !mine) {
+          if (month >= o.expires) {
+            o.status = "expired";
+            events.push({ type: "expired", offer: o });
+            addInbox(career, { from: o.schoolId, kind: "bad", title: `${school.name}'s offer expired`,
+              body: `You didn't commit by their deadline, so ${school.name} moved on to other recruits.` });
+            continue;
+          }
+          if (month + 1 === o.expires) addInbox(career, { from: o.schoolId, kind: "info", title: `${school.name} needs an answer`,
+            body: `Their offer expires at the end of ${CG.CALENDAR[o.expires].month}. Commit on the Offers tab to keep it.` });
+        }
+        if (o.f0 == null) continue;
+        const f = fit(career, school, o.sport);
+        if (o.kind === "scholarship" && o.pct < 1 && f >= o.f0 + 4 && R() < 0.2) {
+          // You got better: partial offers can grow.
+          const was = o.pct;
+          o.pct = Math.min(1, Math.round((o.pct + 0.1 + R() * 0.15) * 20) / 20);
+          o.label = scholarshipLabel(o.pct);
+          o.f0 = Math.round(f * 10) / 10;
+          events.push({ type: "upgrade", offer: o, was });
+          addInbox(career, { from: o.schoolId, kind: "offer", title: `${school.name} upgraded your offer`,
+            body: `After your recent play, ${school.name} raised its offer from ${Math.round(was * 100)}% to ${o.label.toLowerCase()}.` });
+        } else if (f < o.f0 - 8 && R() < 0.15) {
+          // You fell off: a staff can re-evaluate, even with a verbal commitment.
+          o.status = "pulled";
+          if (mine) career.committed = null;
+          events.push({ type: "pulled", offer: o });
+          addInbox(career, { from: o.schoolId, kind: "bad", title: `${school.name} re-evaluated`,
+            body: `${school.name} pulled its offer after watching your recent tape.` });
         }
       }
     }
@@ -178,17 +277,23 @@ CG.Recruiting = (function () {
     return events;
   }
 
-  // Grades can cost you offers before signing. Under 2.0 is a non-qualifier; 2.0-2.3 is an academic redshirt risk.
+  // NCAA core-GPA minimums: 2.3 to compete as a D1 freshman, 2.2 in D2. Under 2.0 is a non-qualifier in both.
+  function minGPA(school) { return division(school) === "D2" ? 2.2 : 2.3; }
+
+  // Grades can cost you offers before signing.
   function gradeCheck(career) {
-    if (career.gpa >= 2.3 || career.signed) return [];
-    const risk = career.gpa < 2.0 ? 0.55 : 0.2;
+    if (career.signed) return [];
     const out = [];
     for (const o of career.offers) {
-      if (o.status === "active" && o.kind !== "walkon" && R() < risk) {
+      const school = CG.UI.schoolById(o.schoolId);
+      const min = minGPA(school);
+      if (career.gpa >= min || o.status !== "active" || o.kind === "walkon") continue;
+      if (R() < (career.gpa < 2.0 ? 0.55 : 0.2)) {
         o.status = "pulled";
+        if (isCommittedTo(career, o)) career.committed = null;
         out.push(o);
-        addInbox(career, { from: o.schoolId, kind: "bad", title: `${CG.UI.schoolById(o.schoolId).name} pulled your offer`,
-          body: `Your GPA (${career.gpa.toFixed(2)}) is below the NCAA's 2.3 minimum.` });
+        addInbox(career, { from: o.schoolId, kind: "bad", title: `${school.name} pulled your offer`,
+          body: `Your GPA (${career.gpa.toFixed(2)}) is below the NCAA's ${min.toFixed(1)} ${division(school)} minimum.` });
       }
     }
     return out;
@@ -196,6 +301,7 @@ CG.Recruiting = (function () {
 
   function commit(career, offer) {
     career.committed = { schoolId: offer.schoolId, sport: offer.sport, month: career.month };
+    delete offer.expires; // a commitment answers the deadline
     addInbox(career, { from: offer.schoolId, kind: "commit", title: `You committed to ${CG.UI.schoolById(offer.schoolId).name}!`,
       body: "Your verbal commitment is public. It's not binding until you sign." });
   }
@@ -248,5 +354,6 @@ CG.Recruiting = (function () {
   }
 
   return { team, sponsors, strength, need, fit, effRating, init, monthUpdate, bestSport, offersFrom, commit, decommit,
-    signable, sign, signingMonths, defaultBoard, academicFloor, meetsFloor, gradeCheck, addInbox, isIvy, isAcademy, proximity };
+    signable, sign, signingMonths, defaultBoard, academicFloor, meetsFloor, gradeCheck, addInbox, isIvy, isAcademy, proximity,
+    headcount, rosterNeed, needLabel, minGPA, division };
 })();

@@ -113,6 +113,8 @@ CG.Game = (function () {
         return `<div class="offer-chip" style="--team:${s.color}">${CG.UI.logoHTML(s, 40)}<div><b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.label)}</small></div></div>`;
       }).join("")}</div></div>`);
     }
+    if (r.upgrades && r.upgrades.length) parts.push(`<div class="recap-block"><h4>⬆️ Offers upgraded</h4><ul class="plain">${r.upgrades.map((o) => `<li>${esc(CG.UI.schoolById(o.schoolId).name)} (${esc(CG.SPORTS[o.sport].name)}): now ${esc(o.label.toLowerCase())}</li>`).join("")}</ul></div>`);
+    if (r.expired && r.expired.length) parts.push(`<div class="recap-block bad"><h4>Offers expired</h4><ul class="plain">${r.expired.map((o) => `<li>⌛ ${esc(CG.UI.schoolById(o.schoolId).name)} (${esc(CG.SPORTS[o.sport].name)}): you missed their commit deadline</li>`).join("")}</ul></div>`);
     if (r.pulled.length) parts.push(`<div class="recap-block bad"><h4>Offers pulled</h4><ul class="plain">${r.pulled.map((o) => `<li>❌ ${esc(CG.UI.schoolById(o.schoolId).name)} (${esc(CG.SPORTS[o.sport].name)})</li>`).join("")}</ul></div>`);
     if (r.apps.length) parts.push(`<div class="recap-block"><h4>Applications</h4><ul class="plain">${r.apps.map((a) => `<li>📨 ${esc(a.text)}</li>`).join("")}</ul></div>`);
     if (r.decisions.length) {

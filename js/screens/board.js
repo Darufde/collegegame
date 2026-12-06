@@ -49,7 +49,7 @@ window.CG = window.CG || {};
           </div>
         </div>
         <div class="board-add">
-          <input type="search" id="board-search" placeholder="Add any D1 school: search by name, city, state or conference…" value="${esc(query)}">
+          <input type="search" id="board-search" placeholder="Add any D1 or D2 school: search by name, city, state or conference…" value="${esc(query)}">
           <div class="search-results" id="board-results"></div>
         </div>
         <p class="hint">${athlete ? `Coaches at schools on your board hear more from you, and you can camp or visit there. Only schools that sponsor a sport (for your gender) can recruit you for it.` : `These are the schools you're looking at. In senior fall your counselor helps you choose where to apply.`}</p>
@@ -106,7 +106,7 @@ window.CG = window.CG || {};
       const noTeam = pr && !CG.Recruiting.sponsors(s, pr, c.player.gender);
       return `<div class="result" style="--team:${s.color}">${CG.UI.logoHTML(s, 28)}<span><b>${esc(s.name)}</b> <small>${esc(s.city)}, ${esc(s.state)} · ${esc(s.confShort)}${noTeam ? ` · no ${esc(CG.SPORTS[pr].name.toLowerCase())}` : ""}</small></span>
         <button class="btn small ${on ? "ghost" : "primary"}" data-toggle="${s.id}">${on ? "Remove" : "Add"}</button></div>`;
-    }).join("") || `<div class="result muted">No D1 schools match.</div>`;
+    }).join("") || `<div class="result muted">No schools match.</div>`;
     box.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
       if (!CG.Game.toggleBoard(b.dataset.toggle)) { alert("Your Top 25 is full. Remove a school first."); return; }
       render(pane, c);

@@ -10,6 +10,9 @@ window.CG = window.CG || {};
     const committed = c.committed && c.committed.schoolId === o.schoolId && c.committed.sport === o.sport;
     const d = CG.CALENDAR[Math.min(o.month, CG.CALENDAR.length - 1)];
     const [early, nsd] = CG.Recruiting.signingMonths(o.sport);
+    const div = CG.divisionOf(s);
+    const due = o.status === "active" && o.expires != null && !committed ? CG.CALENDAR[o.expires] : null;
+    const type = o.kind === "scholarship" ? (CG.Recruiting.headcount(s, o.sport, c.player.gender) ? "head-count sport: full rides" : "equivalency sport: aid is split into partials") : "";
     let actions = "";
     if (o.status === "active" && !c.signed) {
       if (committed) actions = `<span class="tag commit">Committed</span><button class="btn ghost small" data-decommit>Decommit</button>`;
@@ -21,17 +24,17 @@ window.CG = window.CG || {};
       ${CG.UI.logoHTML(s, 64)}
       <div class="o-info">
         <div class="o-name">${esc(s.name)} <span>${esc(s.mascot)}</span></div>
-        <div class="o-meta">${CG.SPORTS[o.sport].icon} ${esc(CG.SPORTS[o.sport].name)} · ${esc(s.confShort)}${o.sport === "football" && s.footballLevel ? " · " + s.footballLevel : ""} · program ${CG.Recruiting.strength(s, o.sport, c.player.gender)} · ${esc(s.city)}, ${esc(s.state)}</div>
-        <div class="o-deal"><b>${esc(o.label)}</b> · offered ${esc(d.month)} ${d.year}</div>
-        <div class="o-meta">Net cost ≈ <b>${CG.fmtMoney(cost.net)}</b>/yr · Signing: ${esc(CG.CALENDAR[early].month)} or ${esc(CG.CALENDAR[nsd].month)} ${CG.CALENDAR[nsd].year}</div>
+        <div class="o-meta"><span class="div-tag">${div}</span> ${CG.SPORTS[o.sport].icon} ${esc(CG.SPORTS[o.sport].name)} · ${esc(s.confShort)}${o.sport === "football" && s.footballLevel && s.footballLevel !== "D2" ? " · " + s.footballLevel : ""} · program ${CG.Recruiting.strength(s, o.sport, c.player.gender)} · ${esc(s.city)}, ${esc(s.state)}</div>
+        <div class="o-deal"><b>${esc(o.label)}</b>${cost.athletic ? ` (≈ ${CG.fmtMoney(cost.athletic)}/yr)` : ""} · offered ${esc(d.month)} ${d.year}${due ? ` · <span class="tag warn">Commit by ${esc(due.month)} ${due.year}</span>` : ""}</div>
+        <div class="o-meta">Net cost ≈ <b>${CG.fmtMoney(cost.net)}</b>/yr${type ? ` · ${type}` : ""} · Signing: ${esc(CG.CALENDAR[early].month)} or ${esc(CG.CALENDAR[nsd].month)} ${CG.CALENDAR[nsd].year}</div>
       </div>
-      <div class="o-actions">${o.status === "pulled" ? `<span class="tag bad">Pulled</span>` : o.status === "declined" ? `<span class="tag">Declined</span>` : actions}</div>
+      <div class="o-actions">${o.status === "pulled" ? `<span class="tag bad">Pulled</span>` : o.status === "expired" ? `<span class="tag bad">Expired</span>` : o.status === "declined" ? `<span class="tag">Declined</span>` : actions}</div>
     </div>`;
   }
 
   function render(pane, c) {
     const active = c.offers.filter((o) => o.status === "active" || o.status === "signed");
-    const past = c.offers.filter((o) => o.status === "pulled" || o.status === "declined");
+    const past = c.offers.filter((o) => o.status === "pulled" || o.status === "declined" || o.status === "expired");
     const top = c.player.sports.map((sp) => {
       const map = c.interest[sp.sport] || {};
       const ids = Object.keys(map).sort((a, b) => map[b] - map[a]).slice(0, 5);
@@ -46,7 +49,7 @@ window.CG = window.CG || {};
         <div class="panel-head"><h3>Offers <span class="muted">${active.length}</span></h3></div>
         ${c.signed ? `<div class="callout">You signed with <b>${esc(CG.UI.schoolById(c.signed.schoolId).name)}</b>. It's binding.</div>`
           : c.committed ? `<div class="callout">You're committed to <b>${esc(CG.UI.schoolById(c.committed.schoolId).name)}</b>. A verbal commitment isn't binding until you sign.</div>`
-          : `<p class="hint">Commit any time you have an offer. You can sign during the early signing period (${esc(CG.CALENDAR[CG.KEY_DATES.earlySigning].month)}, or ${esc(CG.CALENDAR[CG.KEY_DATES.earlySigningFootball].month)} for football) or on National Signing Day in February.</p>`}
+          : `<p class="hint">Commit any time you have an offer. You can sign during the early signing period (${esc(CG.CALENDAR[CG.KEY_DATES.earlySigning].month)}, or ${esc(CG.CALENDAR[CG.KEY_DATES.earlySigningFootball].month)} for football) or on National Signing Day in February. Some offers come with a deadline: commit by then or they go to someone else. Partial offers can grow if you keep getting better.</p>`}
         <div class="offer-list">${active.map((o) => card(c, o)).join("") || `<p class="empty">No offers yet. Play well, get on coaches' radar with camps, showcases and film, and keep your grades up.</p>`}</div>
         <div class="panel-head"><h3>Most interested schools</h3></div>
         <div class="interest-cols">${top}</div>
