@@ -1374,10 +1374,17 @@ window.CG = window.CG || {};
     const pct = Math.round((offer.pct || 0) * 100);
     const award = kind === "support" ? "Admissions support (no athletics aid)"
       : kind === "appointment" ? "Appointment: tuition, room & board; service commitment"
+      : kind === "d3" ? "Roster spot (Division III: no athletics aid)"
       : pct >= 100 ? "Full grant-in-aid: tuition, fees, room, board, books" : `Athletics aid: ${pct}% of cost of attendance`;
-    const offerShort = kind === "support" ? "Admissions support" : kind === "appointment" ? "Academy appointment" : offer.label;
-    const docTitle = kind === "support" ? "Statement of Intent to Enroll" : kind === "appointment" ? "Acceptance of Appointment" : "Athletics Aid Agreement";
-    const fine = [
+    const offerShort = kind === "support" ? "Admissions support" : kind === "appointment" ? "Academy appointment" : kind === "d3" ? "D3 roster spot" : offer.label;
+    const docTitle = kind === "support" ? "Statement of Intent to Enroll" : kind === "appointment" ? "Acceptance of Appointment" : kind === "d3" ? "Division III Commitment Form" : "Athletics Aid Agreement";
+    const fine = kind === "d3" ? [
+      "This celebratory form recognizes the student-athlete's commitment to enroll at the institution named above and",
+      "to participate in the sport listed for the academic year indicated. It is not binding on the student-athlete or",
+      "the institution and carries no athletically related financial aid. The student-athlete has been admitted and any",
+      "financial aid is awarded on the same basis as for all students. Signed after admission, in accordance with",
+      "NCAA Division III legislation. By signing below, all parties celebrate the commitment described above.",
+    ] : [
       kind === "support" ? "This statement confirms the athletics department's support of the applicant's admission for the academic year"
         : kind === "appointment" ? "This document confirms the candidate's nomination and offer of appointment to the institution for the year"
         : "This agreement confirms the institution's offer of athletics financial aid to the student-athlete named above for",
@@ -1419,7 +1426,7 @@ window.CG = window.CG || {};
       hs1, hs2, cloth: shade(hs1, -0.45), team, team2, year: date.year, classYear: CG.CLASS_YEAR,
       school: s, capSchools, chosen, fake,
       sportName: sport.name, sportLong, offerLabel: offer.label, offerShort, award, docTitle, fine,
-      eventName: opts.national ? "National Signing Day" : opts.late ? "Signing Day" : "Early Signing Period",
+      eventName: kind === "d3" ? "Commitment Day" : opts.national ? "National Signing Day" : opts.late ? "Signing Day" : "Early Signing Period",
       dateLong: date.long, dateShort: date.short,
       adName: `${adFirst}. ${LAST[Math.floor(R() * LAST.length)]}`, adDate: `${date.jm + 1 === 1 ? 12 : date.jm}/${Math.min(28, date.day + 9)}/${String(date.jm === 0 ? date.year - 1 : date.year).slice(2)}`,
       ticker,

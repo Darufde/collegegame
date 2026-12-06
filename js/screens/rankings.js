@@ -65,7 +65,7 @@ window.CG = window.CG || {};
       </div>
       <section class="panel">
         <div class="panel-head"><h3>${CG.SPORTS[sport].icon} ${esc(CG.SPORTS[sport].name)} recruiting class rankings</h3>
-          <div class="seg small">${["D1", "D2"].map((d) => `<button data-div="${d}" class="${d === division ? "on" : ""}">${d}</button>`).join("")}</div></div>
+          <div class="seg small">${["D1", "D2", "D3"].map((d) => `<button data-div="${d}" class="${d === division ? "on" : ""}">${d}</button>`).join("")}</div></div>
         <div class="class-cols">
           <ol class="class-list">${board.slice(0, 13).map(row).join("")}</ol>
           <ol class="class-list">${board.slice(13, 25).map(row).join("")}</ol>

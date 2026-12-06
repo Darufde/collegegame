@@ -128,6 +128,7 @@ CG.Career = (function () {
       run(c, id, ctx) {
         const sp = primary(c).sport; const s = CG.UI.schoolById(id);
         const great = R() < 0.25 + (CG.Recruiting.fit(c, s, sp) + 10) / 40;
+        (c.camps ||= []).includes(id) || c.camps.push(id); // a "come to camp" offer condition counts this
         (ctx.boosts[sp] ||= {})[id] = (ctx.boosts[sp][id] || 0) + (great ? 22 : 10);
         if (great) CG.Rankings.addBuzz(c, sp, 0.4);
         c.energy -= 12;
@@ -159,7 +160,7 @@ CG.Career = (function () {
         // The weekend itself plays out as a story after the recap.
         const b = CG.Recruiting.bestSport(c, id);
         if (b) CG.Stories.queueVisit(c, id, b.sport);
-        return `Official visit to ${s.name}: a whole weekend on campus (your choices come after this recap).`;
+        return `Official visit to ${s.name}: a whole weekend on campus (your choices come after this recap).${visitBacklash(c, id, ctx)}`;
       }
     },
     volunteer: {
@@ -181,6 +182,27 @@ CG.Career = (function () {
       run(c) { c.energy += 30; return "You recharged."; }
     }
   };
+
+  // Taking an official visit somewhere else while you're committed: your school finds out. Most staffs
+  // just get nervous; some treat it as a decommitment and move on. Returns text for the recap.
+  function visitBacklash(c, id, ctx) {
+    const cm = c.committed;
+    if (!cm || cm.schoolId === id || c.signed) return "";
+    const home = CG.UI.schoolById(cm.schoolId), map = c.interest[cm.sport];
+    if (map && map[home.id] != null) map[home.id] = Math.max(0, map[home.id] - 8);
+    const o = c.offers.find((x) => x.schoolId === home.id && x.sport === cm.sport && x.status === "active");
+    const st = CG.Recruiting.strength(home, cm.sport, c.player.gender);
+    const odds = CG.divisionOf(home) === "D3" ? 0.02 : 0.04 + st / 500;
+    if (o && R() < odds) {
+      o.status = "pulled";
+      c.committed = null;
+      ctx.pulled.push(o);
+      CG.Recruiting.addInbox(c, { from: home.id, kind: "bad", title: `${home.name} moved on`, body: `${home.name}'s staff heard about your visit to ${CG.UI.schoolById(id).name} and pulled your offer. "We need guys who are all in."` });
+      return ` ${home.name} found out and pulled your offer.`;
+    }
+    CG.Recruiting.addInbox(c, { from: home.id, kind: "bad", title: `${home.name} heard about your visit`, body: `Coach called: "Saw you were at ${CG.UI.schoolById(id).name} this weekend. Are we still good?"` });
+    return ` ${home.name}'s staff noticed, and they're nervous.`;
+  }
 
   // Actions you can take this month. One that needs a school only shows if some school qualifies.
   function available(c) {
@@ -268,7 +290,7 @@ CG.Career = (function () {
 
   // Simulate the current month. Returns a recap for the UI.
   function advance(c) {
-    const ctx = { exposure: {}, boosts: {} };
+    const ctx = { exposure: {}, boosts: {}, pulled: [] };
     const info = cal(c);
     const recap = { month: c.month, label: `${info.month} ${info.year}`, grade: info.grade, lines: [], games: [], offers: [], pulled: [], decisions: [], apps: [] };
 
@@ -283,6 +305,7 @@ CG.Career = (function () {
       recap.lines.push({ icon: a.icon, text: a.run(c, act.target, ctx) });
     }
     c.player.attrs = Object.fromEntries(Object.entries(c.player.attrs).map(([k, v]) => [k, clamp(v, CG.ATTR_MIN, CG.ATTR_MAX)]));
+    recap.pulled.push(...ctx.pulled);
 
     // 2. Games.
     const wasInjured = c.injury > 0;
@@ -307,6 +330,7 @@ CG.Career = (function () {
         if (e.type === "offer") recap.offers.push(e.offer);
         else if (e.type === "upgrade") (recap.upgrades ||= []).push(e.offer);
         else if (e.type === "expired") (recap.expired ||= []).push(e.offer);
+        else if (e.type === "cleared") (recap.cleared ||= []).push(e.offer);
         else recap.pulled.push(e.offer);
       }
       coachingCarousel(c, recap);
@@ -332,12 +356,15 @@ CG.Career = (function () {
     // 6. Applications calendar.
     for (const e of CG.Academics.calendar(c)) (e.type === "decision" ? recap.decisions : recap.apps).push(e);
 
-    // 7. Signing day?
+    // 7. Signing day? Letters of intent go in the signing periods. After Signing Day, only a new offer
+    // brings the signing screen back (you can also sign from the Offers tab). A D3 commitment form comes
+    // up the month you're admitted.
     const signable = CG.Recruiting.signable(c);
     if (signable.length) {
       const national = c.month === CG.KEY_DATES.nationalSigning, late = CG.Recruiting.lateSigning(c.month);
-      // After Signing Day, only a new offer brings the signing screen back (you can also sign from the Offers tab).
-      if (!late || signable.some((o) => o.month === c.month)) c.pending = { type: "signing", month: c.month, national, late };
+      const admittedNow = new Set(recap.decisions.filter((d) => d.result === "accepted").map((d) => d.app.schoolId));
+      const fresh = signable.some((o) => (o.kind === "d3" ? admittedNow.has(o.schoolId) : late && o.month === c.month));
+      if ((!late && signable.some((o) => o.kind !== "d3")) || fresh) c.pending = { type: "signing", month: c.month, national, late };
     }
 
     // 8. Reminders for next month.
@@ -347,7 +374,7 @@ CG.Career = (function () {
     if (next === CG.KEY_DATES.regularDeadline) CG.Recruiting.addInbox(c, { kind: "info", title: "Regular deadlines: January 1", body: "Every application still on your list goes out at the end of December." });
     // One reminder, even if two of your sports share the signing month.
     const signNext = c.player.sports.some((s) => CG.Recruiting.signingMonths(s.sport).includes(next));
-    if (signNext && !c.signed && c.offers.some((o) => o.status === "active" && o.kind !== "walkon"))
+    if (signNext && !c.signed && c.offers.some((o) => o.status === "active" && o.kind !== "walkon" && o.kind !== "d3"))
       CG.Recruiting.addInbox(c, { kind: "info", title: next === CG.KEY_DATES.nationalSigning ? "National Signing Day is this month" : "Early signing period is this month", body: "If you're ready, you can sign with a school that offered you." });
 
     c.energy = clamp(c.energy + 18, 0, 100);

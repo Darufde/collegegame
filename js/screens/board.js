@@ -49,7 +49,7 @@ window.CG = window.CG || {};
           </div>
         </div>
         <div class="board-add">
-          <input type="search" id="board-search" placeholder="Add any D1 or D2 school: search by name, city, state or conference…" value="${esc(query)}">
+          <input type="search" id="board-search" placeholder="Add any D1, D2 or D3 school: search by name, city, state or conference…" value="${esc(query)}">
           <div class="search-results" id="board-results"></div>
         </div>
         <p class="hint">${athlete ? `Coaches at schools on your board hear more from you, and you can camp or visit there. Only schools that sponsor a sport (for your gender) can recruit you for it.` : `These are the schools you're looking at. In senior fall your counselor helps you choose where to apply.`}</p>

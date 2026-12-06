@@ -188,6 +188,8 @@
 .o-name span { color: var(--muted); font-size: 16px; }
 .o-meta { color: var(--muted); font-size: 13px; }
 .o-deal { margin: 3px 0; }
+.o-cond { margin-top: 6px; padding: 5px 9px; border-radius: 6px; font-size: 13px; background: rgba(255, 184, 28, 0.1); border-left: 3px solid var(--accent); }
+.o-cond.good { background: rgba(46, 204, 113, 0.12); border-left-color: var(--good); }
 .o-actions { display: flex; gap: 8px; align-items: center; }
 .interest-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
 .interest-col h4 { margin: 0 0 8px; font-family: var(--display); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -235,6 +237,7 @@ ul.plain li { padding: 5px 0; line-height: 1.45; }
   padding: 8px 12px; background: var(--bg-2); border-left: 4px solid var(--team); border-radius: 0 8px 8px 0;
 }
 .app-row .plan { font-size: 13px; color: var(--muted); }
+.app-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .sugg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; margin-bottom: 14px; }
 .sugg { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 10px; background: var(--bg-2); border-left: 4px solid var(--team); border-radius: 0 8px 8px 0; }
 .sugg small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }

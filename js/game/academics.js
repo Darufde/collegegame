@@ -40,12 +40,15 @@ CG.Academics = (function () {
     return clamp(3.0 + (1 - ar) * 0.95, 3.0, 3.95);
   }
 
-  function athleteHook(career, school) {
+  function athleteHook(career, school, app) {
     if (!career.interest) return 0;
     let best = 0;
     for (const sport in career.interest) best = Math.max(best, career.interest[sport][school.id] || 0);
-    const offered = career.offers.some((o) => o.schoolId === school.id && o.status === "active");
-    if (offered) return 2.6;
+    const offer = career.offers.find((o) => o.schoolId === school.id && o.status === "active");
+    // A Division III coach can't admit you, but a recruit the coach backs gets a real boost, biggest
+    // with an Early Decision application and smallest if you skipped the early round they asked for.
+    if (offer && offer.kind === "d3") return app && (app.plan === "ED" || app.origPlan === "ED") ? 2.2 : offer.cond && offer.cond.late ? 0.9 : 1.4;
+    if (offer) return 2.6;
     if (best >= 70) return 1.6;
     if (best >= 50) return 0.6;
     return 0;
@@ -63,7 +66,7 @@ CG.Academics = (function () {
     if (app.plan === "EA") z += 0.15;
     if (career.visited && career.visited.includes(school.id)) z += 0.2;
     if (CG.majorRigor(app.major) === 3 && ar < 0.4) z -= 0.35;
-    z += athleteHook(career, school);
+    z += athleteHook(career, school, app);
     let p = sigmoid(logit(ar) + 1.1 * z);
     if (career.gpa < 2.0) p *= 0.3;
     return clamp(p, 0.01, 0.99);
@@ -96,17 +99,28 @@ CG.Academics = (function () {
     const signed = career.signed && career.signed.schoolId === school.id ? career.signed : null;
     const offer = signed || career.offers.find((o) => o.schoolId === school.id && o.status === "active" && o.kind !== "walkon");
     if (offer) athletic = Math.round(sticker * (offer.pct || 0));
-    let merit = 0;
-    const sat = career.satBest || 0;
-    const ar = school.admitRate == null ? 1 : school.admitRate;
-    if (ar > 0.3 && sat >= (school.sat75 || satMid(school) + 100) && career.gpa >= 3.6) merit = Math.round((tuition || 20000) * 0.5);
-    else if (ar > 0.3 && sat >= satMid(school) + 40 && career.gpa >= 3.4) merit = Math.round((tuition || 20000) * 0.2);
-    merit = Math.min(merit, sticker - athletic);
+    const merit = Math.min(meritAid(career, school, tuition == null ? 20000 : tuition), sticker - athletic);
     // NIL and revenue sharing from the offer you'd sign (or did).
     const deal = career.offers.find((o) => o.schoolId === school.id && (o.status === "signed" || (!signed && o.status === "active" && o.kind !== "walkon")));
     const nil = signed && signed.nil != null ? signed.nil : deal ? CG.Programs.nilOf(career, deal) : 0;
     const net = Math.max(0, sticker - athletic - merit);
     return { sticker, athletic, merit, net, nil, afterNil: net - nil, inState };
+  }
+
+  // Merit aid. The most selective schools (under ~30% admitted) give need-based aid only. Most private
+  // colleges discount tuition for nearly everyone they admit, more for stronger students (that's how most
+  // Division III athletes pay for school); public universities save merit money for the top of the class.
+  function meritAid(career, school, tuition) {
+    const ar = school.admitRate == null ? 1 : school.admitRate;
+    if (ar <= 0.3 || !tuition) return 0;
+    const sat = career.satBest || 0;
+    if (!school.public) {
+      const z = (sat ? (sat - satMid(school)) / 120 : -0.4) + (career.gpa - gpaMid(school)) / 0.35;
+      return Math.round(tuition * clamp(0.38 + 0.1 * z, 0.15, 0.7) / 500) * 500;
+    }
+    if (sat >= (school.sat75 || satMid(school) + 100) && career.gpa >= 3.6) return Math.round(tuition * 0.5);
+    if (sat >= satMid(school) + 40 && career.gpa >= 3.4) return Math.round(tuition * 0.2);
+    return 0;
   }
 
   // Handles the application calendar. Returns events for the month recap.
@@ -130,6 +144,13 @@ CG.Academics = (function () {
       if (edYes) {
         for (const a of career.apps) if (a !== edYes && ["draft", "submitted"].includes(a.status)) a.status = "withdrawn";
         events.push({ type: "app", text: `Early Decision is binding: your other applications were withdrawn.` });
+        // Getting in Early Decision where a D3 coach recruited you settles it: you're going there.
+        const d3 = !career.signed && career.offers.find((o) => o.schoolId === edYes.schoolId && o.kind === "d3" && o.status === "active");
+        if (d3) {
+          career.committed = { schoolId: d3.schoolId, sport: d3.sport, month: m };
+          if (d3.cond) d3.cond.met = d3.cond.met || m;
+          events.push({ type: "app", text: `You're committed to ${school(edYes).name}: sign your Division III commitment form whenever you're ready.` });
+        }
       }
     }
     if (m === K.regularDeadline) {
@@ -153,5 +174,5 @@ CG.Academics = (function () {
     return events;
   }
 
-  return { projectedSAT, takeSAT, semester, chance, category, decide, cost, calendar, satMid, gpaMid };
+  return { projectedSAT, takeSAT, semester, chance, category, decide, cost, meritAid, calendar, satMid, gpaMid };
 })();

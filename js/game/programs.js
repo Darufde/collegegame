@@ -35,7 +35,7 @@ CG.Programs = (function () {
   const POWER = ["SEC", "Big Ten", "Big 12", "ACC"];
   function tier(school, sport) {
     const div = CG.divisionOf(school);
-    if (div === "D2") return "D2";
+    if (div === "D2" || div === "D3") return div;
     if (CG.Recruiting.isAcademy(school)) return "Academy";
     if (CG.Recruiting.isIvy(school)) return "Ivy";
     if (POWER.includes(school.confShort) || school.id === "87") return "Power";
@@ -78,8 +78,9 @@ CG.Programs = (function () {
     if (reason === "left") {
       // Moving up: a bigger program in the same sport hires him away.
       const g = c.player.gender, st = CG.Recruiting.strength(school, sport, g);
-      // D1 coaches move to D1 jobs; D2 coaches move up within D2 or to D1.
-      const ok = (x) => CG.divisionOf(x) === CG.divisionOf(school) || CG.divisionOf(x) === "D1";
+      // Coaches move up: D1 coaches to D1 jobs, D2 coaches within D2 or to D1, D3 coaches within D3 or to D2.
+      const lvl = (x) => Number(CG.divisionOf(x).slice(1));
+      const ok = (x) => lvl(x) <= lvl(school) && lvl(x) >= Math.max(1, lvl(school) - 1);
       const bigger = window.SCHOOLS.filter((x) => x.id !== school.id && ok(x) && CG.Recruiting.sponsors(x, sport, g) && CG.Recruiting.strength(x, sport, g) > st + 6);
       if (bigger.length) to = pick(R, bigger.sort((a, b) => CG.Recruiting.strength(a, sport, g) - CG.Recruiting.strength(b, sport, g)).slice(0, 40)).id;
       else reason = "retired";
@@ -91,7 +92,7 @@ CG.Programs = (function () {
 
   // ---------------- NIL ----------------
   // Yearly NIL + revenue-share money a program can put together for a recruit like you.
-  const TIER_NIL = { Power: 1, G5: 0.22, Mid: 0.2, FCS: 0.06, Low: 0.06, Ivy: 0.02, Academy: 0, D2: 0.02 };
+  const TIER_NIL = { Power: 1, G5: 0.22, Mid: 0.2, FCS: 0.06, Low: 0.06, Ivy: 0.02, Academy: 0, D2: 0.02, D3: 0.004 };
   const STAR_NIL = [0, 1500, 7000, 28000, 100000, 320000];
   function sportNil(sport, g) {
     if (sport === "football") return 1;

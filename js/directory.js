@@ -1,4 +1,4 @@
-// College directory: browse every D1 and D2 school, its sports and admissions numbers.
+// College directory: browse every D1, D2 and D3 school, its sports and admissions numbers.
 window.CG = window.CG || {};
 
 CG.Directory = (function () {
@@ -8,13 +8,16 @@ CG.Directory = (function () {
   const esc = (s) => CG.UI.esc(s);
 
   function setupFilters() {
-    const confs = [...new Set(window.SCHOOLS.map((s) => s.confShort))].sort();
-    $("dir-conf").innerHTML = `<option value="">All conferences</option>` + confs.map((c) => `<option>${esc(c)}</option>`).join("");
+    // By full name: a few short names (MIAA, GNAC) belong to two different conferences.
+    const confs = new Map();
+    for (const s of window.SCHOOLS) if (!confs.has(s.conference)) confs.set(s.conference, { short: s.confShort, div: CG.divisionOf(s) });
+    const list = [...confs.entries()].sort((a, b) => a[1].div.localeCompare(b[1].div) || a[1].short.localeCompare(b[1].short));
+    $("dir-conf").innerHTML = `<option value="">All conferences</option>` + list.map(([full, x]) => `<option value="${esc(full)}">${esc(x.short)}${x.short === "Independent" ? "" : ` (${x.div})`}</option>`).join("");
     const states = [...new Set(window.SCHOOLS.map((s) => s.state))].sort();
     $("dir-state").innerHTML = `<option value="">All states</option>` + states.map((c) => `<option value="${c}">${esc(CG.stateName(c))}</option>`).join("");
     $("dir-sport").innerHTML = `<option value="">Any sport</option>` + Object.entries(CG.SPORTS).flatMap(([k, s]) =>
       s.genders.map((g) => `<option value="${k}:${g}">${g === "M" ? "Men's" : "Women's"} ${esc(s.name)}</option>`)).join("");
-    $("dir-div").innerHTML = `<option value="">D1 + D2</option><option value="D1">Division I</option><option value="D2">Division II</option>`;
+    $("dir-div").innerHTML = `<option value="">All divisions</option>` + Object.entries(CG.DIVISION_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
     ["dir-search", "dir-div", "dir-conf", "dir-state", "dir-sport"].forEach((id) => $(id).addEventListener("input", render));
   }
 
@@ -27,7 +30,7 @@ CG.Directory = (function () {
       tile.dataset.id = s.id;
       tile.style.setProperty("--team", s.color);
       tile.appendChild(CG.UI.logo(s, 88));
-      tile.insertAdjacentHTML("beforeend", `<div class="dir-name">${esc(s.name)}</div><div class="dir-meta">${CG.divisionOf(s)} · ${esc(s.confShort)}${s.footballLevel && s.footballLevel !== "D2" ? " · " + s.footballLevel : ""}</div>`);
+      tile.insertAdjacentHTML("beforeend", `<div class="dir-name">${esc(s.name)}</div><div class="dir-meta">${CG.divisionOf(s)} · ${esc(s.confShort)}${CG.footballTag(s) ? " · " + CG.footballTag(s) : ""}</div>`);
       tile._search = `${s.name} ${s.fullName || ""} ${s.mascot} ${s.city} ${s.abbr} ${s.conference} ${CG.stateName(s.state)}`.toLowerCase();
       grid.appendChild(tile);
     });
@@ -46,7 +49,7 @@ CG.Directory = (function () {
     let shown = 0;
     $("dir-grid").querySelectorAll(".dir-tile").forEach((tile) => {
       const s = CG.UI.schoolById(tile.dataset.id);
-      const ok = (!q || tile._search.includes(q)) && (!div || CG.divisionOf(s) === div) && (!conf || s.confShort === conf) && (!state || s.state === state) &&
+      const ok = (!q || tile._search.includes(q)) && (!div || CG.divisionOf(s) === div) && (!conf || s.conference === conf) && (!state || s.state === state) &&
         (!sport || CG.Recruiting.sponsors(s, sport, g));
       tile.hidden = !ok;
       if (ok) shown++;
@@ -60,7 +63,7 @@ CG.Directory = (function () {
     const t = (s.teams && s.teams[g]) || {};
     const keys = Object.keys(CG.SPORTS).filter((k) => t[k]);
     if (!keys.length) return `<span class="muted">None</span>`;
-    return keys.map((k) => `<span class="sport-chip" title="Program strength ${t[k][0]}${t[k][1] ? ` · roster ${t[k][1]}` : ""}">${CG.SPORTS[k].icon} ${esc(CG.SPORTS[k].name)}${k === "football" && s.footballLevel && s.footballLevel !== "D2" ? ` (${s.footballLevel})` : ""}</span>`).join("");
+    return keys.map((k) => `<span class="sport-chip" title="Program strength ${t[k][0]}${t[k][1] ? ` · roster ${t[k][1]}` : ""}">${CG.SPORTS[k].icon} ${esc(CG.SPORTS[k].name)}${k === "football" && CG.footballTag(s) ? ` (${CG.footballTag(s)})` : ""}</span>`).join("");
   }
 
   // School detail. onChange is called after the Top 25 changes.
@@ -91,7 +94,7 @@ CG.Directory = (function () {
     const html = `
       <div class="modal-head">${CG.UI.logoHTML(s, 110)}<div><div class="modal-name">${esc(s.name)}</div><div class="modal-mascot">${esc(s.mascot)} · ${esc(s.fullName || "")}</div></div></div>
       <div class="facts-grid">
-        <div><small>Division</small><b>NCAA ${CG.divisionOf(s) === "D2" ? "Division II" : "Division I"}${s.footballLevel === "FBS" || s.footballLevel === "FCS" ? ` (${s.footballLevel} football)` : ""}</b></div>
+        <div><small>Division</small><b>NCAA ${CG.DIVISION_NAMES[CG.divisionOf(s)]}${CG.footballTag(s) ? ` (${CG.footballTag(s)} football)` : ""}</b></div>
         <div><small>Conference</small><b>${esc(s.conference)}</b></div>
         <div><small>Location</small><b>${esc(s.city)}, ${esc(CG.stateName(s.state))}</b></div>
         <div><small>Type</small><b>${s.public ? "Public" : "Private"}</b></div>

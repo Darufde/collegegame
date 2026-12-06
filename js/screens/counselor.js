@@ -27,7 +27,15 @@ window.CG = window.CG || {};
     if (listOpen && c.apps.length >= 3 && !cats.includes("reach") && !cats.includes("long")) tips.push("No reaches? Take a shot at one or two dream schools.");
     const walkons = c.offers.filter((o) => o.kind === "walkon" && o.status === "active" && !c.apps.some((a) => a.schoolId === o.schoolId));
     if (listOpen && walkons.length) tips.push(`${CG.UI.schoolById(walkons[0].schoolId).name} offered you a walk-on spot. You still have to apply and get in, so put it on your list.`);
-    if (c.committed && !c.signed) tips.push(`You're committed to ${CG.UI.schoolById(c.committed.schoolId).name}. Once you sign, the athletic department handles your admission. Apply elsewhere too in case things change.`);
+    const d3 = c.offers.filter((o) => o.kind === "d3" && o.status === "active" && !c.apps.some((a) => a.schoolId === o.schoolId));
+    if (listOpen && d3.length) tips.push(`${CG.UI.schoolById(d3[0].schoolId).name}'s coach will back your application${d3.length > 1 ? ` (so will ${d3.length - 1} other D3 coach${d3.length > 2 ? "es" : ""})` : ""}. D3 coaches can't admit you, so apply. Early Decision gets the biggest boost, but it's binding.`);
+    const cm = c.committed && c.offers.find((o) => o.schoolId === c.committed.schoolId && o.sport === c.committed.sport && o.status === "active");
+    const cmApp = cm && c.apps.find((a) => a.schoolId === cm.schoolId && a.status !== "withdrawn");
+    if (c.committed && !c.signed) tips.push(cm && cm.kind === "d3"
+      ? (cmApp && cmApp.status === "accepted" ? `You got into ${CG.UI.schoolById(c.committed.schoolId).name}! Sign your Division III commitment form on the Offers tab whenever you're ready.`
+        : cmApp ? `Your ${CG.UI.schoolById(c.committed.schoolId).name} application has the coach's support. Keep a couple of other schools on your list until you're in.`
+        : `You're committed to ${CG.UI.schoolById(c.committed.schoolId).name}, but in Division III you still have to apply and get in. Make sure it's on your list.`)
+      : `You're committed to ${CG.UI.schoolById(c.committed.schoolId).name}. Once you sign, the athletic department handles your admission. Apply elsewhere too in case things change.`);
     if (listOpen) tips.push("A good list: 2–3 safeties, 3–5 targets, 2–4 reaches. Only one Early Decision, and it's binding.");
     else if (!c.signed) tips.push(!c.apps.length ? "Deadlines have passed. If nothing else works out, some schools near home still take rolling applications."
       : c.month <= K().regularDecisions ? "Your applications are in. Regular Decision results arrive at the end of March." : "Compare your offers and acceptances. Decision Day is May 1.");
@@ -63,7 +71,7 @@ window.CG = window.CG || {};
     const open = c.month >= K().counselor;
     const canAdd = open && c.month <= K().regularDeadline && !c.signed && c.apps.length < CG.MAX_APPS;
     const who = counselorName(c);
-    for (const a of c.apps) a.chance = a.status === "draft" || a.status === "submitted" ? CG.Academics.chance(c, CG.UI.schoolById(a.schoolId), a) : a.chance;
+    for (const a of c.apps) if (a.chance == null || a.status === "draft" || a.status === "submitted") a.chance = CG.Academics.chance(c, CG.UI.schoolById(a.schoolId), a);
 
     if (!open) {
       const prev = c.board.slice(0, 25).map((id) => {
@@ -96,7 +104,7 @@ window.CG = window.CG || {};
             <div class="b-name"><b>${esc(s.name)}</b><small>${s.admitRate != null ? Math.round(s.admitRate * 100) + "% admit" : "Open admission"} · ${esc(s.city)}, ${esc(s.state)}</small></div>
             ${editable ? `<select data-plan="${i}">${planOptions(c, a)}</select>` : `<span class="plan">${PLAN_NAMES[a.origPlan] || a.plan}</span>`}
             ${editable ? `<select data-major="${i}">${CG.majorOptions(a.major)}</select>` : `<span class="plan">${esc(a.major)}</span>`}
-            <span class="tag ${cat.key}">${a.athletic ? "Athletic" : `${cat.label} · ${Math.round((a.chance || 0) * 100)}%`}</span>
+            <span class="app-tags"><span class="tag ${cat.key}">${a.athletic ? "Athletic" : `${cat.label} · ${Math.round((a.chance || 0) * 100)}%`}</span>${!a.athletic && c.offers.some((o) => o.schoolId === a.schoolId && (o.status === "active" || o.status === "signed") && o.kind !== "walkon") ? `<span class="tag offer" title="The coach is backing your application">Coach support</span>` : ""}</span>
             ${statusTag(a)}
             ${editable ? `<button class="x-btn" data-del="${i}" title="Remove">✕</button>` : `<span></span>`}
           </div>`;

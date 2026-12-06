@@ -23,6 +23,8 @@ CG.Stories = (function () {
   const offerOf = (c, st) => c.offers.find((o) => o.schoolId === st.schoolId && o.sport === st.sport && o.status === "active");
   const committedTo = (c, st) => !!c.committed && c.committed.schoolId === st.schoolId && c.committed.sport === st.sport;
   function commitTo(c, offer) {
+    // A staff that asks you face to face isn't waiting on a camp or a test score anymore.
+    if (offer.cond && !offer.cond.met) offer.cond.met = c.month;
     if (c.committed && !(c.committed.schoolId === offer.schoolId && c.committed.sport === offer.sport)) CG.Recruiting.decommit(c);
     CG.Recruiting.commit(c, offer);
   }
@@ -87,6 +89,7 @@ CG.Stories = (function () {
         { label: "Sit down with the NIL collective", run(c, st) {
           const s = school(st), tier = CG.Programs.tier(s, st.sport);
           if (tier === "Academy") return { text: "Service academy athletes are on active duty, so there's no NIL money here. They talked about leadership and a guaranteed job after graduation instead.", fx: [bump(c, st, 1)] };
+          if (tier === "D3") return { text: "There's no NIL collective at a Division III school. A booster did mention a summer internship at his company, and the alumni network here is tight.", fx: [bump(c, st, 1)] };
           const o = offerOf(c, st), base = o ? CG.Programs.nilOf(c, o) : CG.Programs.nilValue(c, s, st.sport);
           if (!base) return { text: "The collective is mostly focused on other sports. Maybe some local deals, but nothing guaranteed.", fx: [] };
           const stars = CG.Rankings.player(c, st.sport).stars;
@@ -137,7 +140,14 @@ CG.Stories = (function () {
               return { text: `Coach didn't love the ask. "We made you a fair offer." The room got a little colder.`, fx: [bump(c, st, -4)], bad: true };
             } });
           }
-          if (!c.signed && !committedTo(c, st) && o.kind !== "walkon") {
+          if (o.kind === "d3") {
+            out.push({ label: "Ask for a financial aid pre-read", run(c, st) {
+              const s = school(st), cost = CG.Academics.cost(c, s);
+              note(c, st, `Aid pre-read: ${money(cost.net)}/yr`);
+              return { text: `Coach walks your transcript over to the financial aid office. Their estimate: about ${money(cost.merit)} a year in merit aid, so you'd pay about ${money(cost.net)} a year${cost.merit ? "" : " (no merit money at your numbers)"}. "Need-based aid could bring that down once your family files the FAFSA."`, fx: [bump(c, st, 2)] };
+            } });
+          }
+          if (!c.signed && !committedTo(c, st) && o.kind !== "walkon" && CG.Recruiting.committable(o)) {
             out.push({ label: "Commit on the spot!", run(c, st) {
               commitTo(c, o);
               visitRec(c, st).vibe += 2;

@@ -30,19 +30,23 @@ window.CG = window.CG || {};
     if (!offers.length) { c.pending = null; CG.Game.save(); return CG.UI.show("career"); }
     const committed = c.committed && offers.find((o) => o.schoolId === c.committed.schoolId && o.sport === c.committed.sport);
     const p = c.player;
+    // A D3 commitment form isn't tied to a signing period: it comes up when you're admitted.
+    const d3Only = offers.every((o) => o.kind === "d3");
+    const kicker = d3Only ? "Division III Commitment" : national ? "National Signing Day" : late ? "Signing Period" : "Early Signing Period";
     $("ceremony").innerHTML = `
       <div class="sign-choose">
-        <div class="menu-kicker">${national ? "National Signing Day" : late ? "Signing Period" : "Early Signing Period"} · ${esc(CG.CALENDAR[c.pending.month].month)} ${CG.CALENDAR[c.pending.month].year}</div>
+        <div class="menu-kicker">${kicker} · ${esc(CG.CALENDAR[c.pending.month].month)} ${CG.CALENDAR[c.pending.month].year}</div>
         <h2 class="cer-title">Time to make it official</h2>
-        <p class="muted">${committed ? `You're committed to <b>${esc(CG.UI.schoolById(committed.schoolId).name)}</b>. Sign your letter, or pick a different school.` : `You have ${offers.length} offer${offers.length > 1 ? "s" : ""} you can sign. Pick one, or wait.`}</p>
+        <p class="muted">${committed ? `You're committed to <b>${esc(CG.UI.schoolById(committed.schoolId).name)}</b>. Sign ${committed.kind === "d3" ? "your Division III commitment form" : "your letter"}, or pick a different school.` : `You have ${offers.length} offer${offers.length > 1 ? "s" : ""} you can sign. Pick one, or wait.`}</p>
+        ${offers.some((o) => o.kind === "d3") ? `<p class="muted small">The D3 commitment form is a celebration, not a contract. In this game, signing anything is your final choice of school.</p>` : ""}
         <div class="sign-options">${offers.map((o, i) => {
           const s = CG.UI.schoolById(o.schoolId);
           const cost = CG.Academics.cost(c, s);
           return `<button class="sign-option ${o === committed ? "committed" : ""}" data-i="${i}" style="--team:${s.color}">
-            ${CG.UI.logoHTML(s, 72)}<b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.label)}</small><small>Net ≈ ${CG.fmtMoney(cost.net)}/yr${cost.nil ? ` · NIL ${CG.fmtMoney(cost.nil)}/yr` : ""}</small>
+            ${CG.UI.logoHTML(s, 72)}<b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.kind === "d3" ? "D3 roster spot" : o.label)}</small><small>Net ≈ ${CG.fmtMoney(cost.net)}/yr${cost.nil ? ` · NIL ${CG.fmtMoney(cost.nil)}/yr` : ""}</small>
             ${o === committed ? `<span class="tag commit">Committed</span>` : ""}</button>`;
         }).join("")}</div>
-        <button class="btn ghost" id="sign-wait">${late ? "Not now" : national ? "Don't sign yet: the signing period runs through April" : "Wait for National Signing Day"}</button>
+        <button class="btn ghost" id="sign-wait">${d3Only ? "Not now: you can sign it any time before May 1" : late ? "Not now" : national ? "Don't sign yet: the signing period runs through April" : "Wait for National Signing Day"}</button>
       </div>`;
     $("ceremony").querySelectorAll(".sign-option").forEach((b) => b.addEventListener("click", () => {
       const o = offers[Number(b.dataset.i)];
@@ -88,19 +92,22 @@ window.CG = window.CG || {};
 
   // ---------- Decision Day ----------
   // A scholarship offer you never signed still stands: you can sign it on Decision Day and the
-  // athletic department handles admission, so it counts even without an application.
-  const openOffer = (c, id) => c.offers.find((o) => o.schoolId === id && o.status === "active" && o.kind !== "walkon");
+  // athletic department handles admission, so it counts even without an application. A D3 roster
+  // spot is different: it only counts where you got in.
+  const openOffer = (c, id) => c.offers.find((o) => o.schoolId === id && o.status === "active" && o.kind !== "walkon" && o.kind !== "d3" && CG.Recruiting.committable(o));
+  const d3Offer = (c, id) => c.offers.find((o) => o.schoolId === id && o.status === "active" && o.kind === "d3");
 
   function options(c) {
     const out = [];
     const primary = CG.Career.isAthlete(c) ? CG.Career.primary(c) : null;
     const ids = c.apps.filter((a) => a.status === "accepted").map((a) => a.schoolId);
-    if (!c.signed) for (const o of c.offers) if (o.status === "active" && o.kind !== "walkon" && !ids.includes(o.schoolId)) ids.push(o.schoolId);
+    if (!c.signed) for (const o of c.offers) if (openOffer(c, o.schoolId) === o && !ids.includes(o.schoolId)) ids.push(o.schoolId);
     for (const id of ids) {
       const s = CG.UI.schoolById(id), a = c.apps.find((x) => x.schoolId === id && x.status === "accepted") || null;
-      const offer = !c.signed && openOffer(c, id);
+      const offer = !c.signed && (openOffer(c, id) || (a && d3Offer(c, id)));
       let role = "student", roleLabel = "Student";
-      if (c.signed && c.signed.schoolId === s.id) { role = "signed"; roleLabel = `${CG.SPORTS[c.signed.sport].name} · ${c.signed.label}`; }
+      if (c.signed && c.signed.schoolId === s.id) { role = "signed"; roleLabel = `${CG.SPORTS[c.signed.sport].name} · ${c.signed.kind === "d3" ? "D3 roster spot" : c.signed.label}`; }
+      else if (offer && offer.kind === "d3") { role = "offer"; roleLabel = `${CG.SPORTS[offer.sport].name} · D3 roster spot (sign today)`; }
       else if (offer) { role = "offer"; roleLabel = `${CG.SPORTS[offer.sport].name} · ${offer.label} (sign today)`; }
       else if (primary && CG.Recruiting.sponsors(s, primary.sport, c.player.gender)) {
         const walk = c.offers.find((o) => o.schoolId === s.id && o.kind === "walkon" && o.status === "active");
@@ -154,7 +161,7 @@ window.CG = window.CG || {};
         // Signing the standing offer makes it official.
         CG.Recruiting.sign(c, o.offer);
         o.role = "signed";
-        o.roleLabel = `${CG.SPORTS[o.offer.sport].name} · ${o.offer.label}`;
+        o.roleLabel = `${CG.SPORTS[o.offer.sport].name} · ${o.offer.kind === "d3" ? "D3 roster spot" : o.offer.label}`;
         if (!c.apps.some((a) => a.schoolId === o.s.id)) c.apps.push({ schoolId: o.s.id, plan: "Athletic", origPlan: "Athletic", major: c.player.major, status: "accepted", athletic: true });
       }
       c.finished = { schoolId: o.s.id, major: $("dec-major").value, role: o.role, roleLabel: o.roleLabel, net: o.cost.net, nil: o.role === "signed" ? CG.Academics.cost(c, o.s).nil : 0,

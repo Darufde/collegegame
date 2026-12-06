@@ -138,6 +138,9 @@ CG.GAMES_PER_MONTH = { football: 3, basketball: 5, baseball: 6, softball: 6, soc
 CG.SAT_MONTHS = [0, 2, 3, 4, 7, 9, 10];         // Aug, Oct, Nov, Dec, Mar, May, Jun
 // NCAA division of a school record (D1 records predate the field).
 CG.divisionOf = (school) => (school && school.division) || "D1";
+CG.DIVISION_NAMES = { D1: "Division I", D2: "Division II", D3: "Division III" };
+// The football level worth showing next to a school's name (D2 and D3 football is just the division).
+CG.footballTag = (school) => (school && (school.footballLevel === "FBS" || school.footballLevel === "FCS") ? school.footballLevel : "");
 
 // Appearance: drawn in the builder's portrait and the signing day broadcast.
 // Each entry is [id, label, color]; hairstyles are [id, label].

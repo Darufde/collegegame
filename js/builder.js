@@ -42,7 +42,7 @@ CG.Builder = (function () {
     form().querySelectorAll(".major-select").forEach((s) => (s.innerHTML = majorOpts));
 
     $("legacy-select").innerHTML = `<option value="">No</option>` +
-      window.SCHOOLS.map((s) => `<option value="${s.id}">${CG.UI.esc(s.name)} (${CG.UI.esc(s.mascot)})</option>`).join("");
+      window.SCHOOLS.slice().sort((a, b) => a.name.localeCompare(b.name)).map((s) => `<option value="${s.id}">${CG.UI.esc(s.name)}${s.mascot ? ` (${CG.UI.esc(s.mascot)})` : ""} · ${CG.divisionOf(s)}</option>`).join("");
 
     $("max-sports").textContent = CG.MAX_SPORTS;
   }

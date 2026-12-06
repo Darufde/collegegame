@@ -34,10 +34,10 @@ CG.Compare = (function () {
     // Best in row gets highlighted.
     const best = (fn, low) => { const vals = cols.map(fn); const b = low ? Math.min(...vals) : Math.max(...vals); return (i) => cols.length > 1 && vals[i] === b && vals.filter((x) => x === b).length < cols.length; };
     const rows = [
-      ["Offer", (f) => `<b>${esc(f.o.label)}</b>${f.o.expires != null && f.o.status === "active" ? `<br><span class="tag warn">Commit by ${esc(CG.CALENDAR[f.o.expires].short)}</span>` : ""}`, best((f) => f.o.pct || 0)],
+      ["Offer", (f) => `<b>${esc(f.o.label)}</b>${f.o.expires != null && f.o.status === "active" ? `<br><span class="tag warn">Commit by ${esc(CG.CALENDAR[f.o.expires].short)}</span>` : ""}${f.o.status === "active" && !CG.Recruiting.committable(f.o) ? `<br><small>🔒 ${esc(CG.Recruiting.condText(c, f.o))}</small>` : ""}`, best((f) => f.o.pct || 0)],
       ["NIL + revenue share", (f) => (f.nil ? `<b>${money(f.nil)}</b>/yr` : `<span class="muted">None</span>`), best((f) => f.nil)],
       ["Cost of attendance", (f) => `${money(f.cost.sticker)}/yr`, null],
-      ["Scholarship + merit aid", (f) => `−${money(f.cost.athletic + f.cost.merit)}`, best((f) => f.cost.athletic + f.cost.merit)],
+      ["Scholarship + merit aid", (f) => `−${money(f.cost.athletic + f.cost.merit)}${f.cost.merit ? `<br><small>${money(f.cost.merit)} of it merit</small>` : ""}`, best((f) => f.cost.athletic + f.cost.merit)],
       ["You pay", (f) => `<b>${money(f.cost.net)}</b>/yr`, best((f) => f.cost.net, true)],
       ["4 years, after NIL", (f) => (f.fourYear > 0 ? `<b>${money(f.fourYear)}</b> cost` : f.fourYear < 0 ? `<b class="good">${money(-f.fourYear)}</b> ahead` : `<b>Free</b>`), best((f) => f.fourYear, true)],
       ["Program", (f) => `${CG.divisionOf(f.s)} · ${esc(f.s.confShort)}<div class="bar"><i style="width:${f.strength}%"></i></div><small>strength ${f.strength}</small>`, best((f) => f.strength)],
