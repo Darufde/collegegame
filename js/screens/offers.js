@@ -17,7 +17,8 @@ window.CG = window.CG || {};
     if (o.status === "active" && !c.signed) {
       if (committed) actions = `<span class="tag commit">Committed</span><button class="btn ghost small" data-decommit>Decommit</button>`;
       else if (o.kind !== "walkon") actions = `<button class="btn primary small" data-commit="${c.offers.indexOf(o)}">Commit</button>`;
-      else actions = `<span class="muted small">Walk-on spots are decided on Decision Day.</span>`;
+      else actions = `<span class="muted small">${c.apps.some((a) => a.schoolId === o.schoolId) ? "Your spot is waiting if you're admitted. You'll choose on Decision Day." : "To take this spot, apply and get admitted (Counselor tab)."}</span>`;
+      if (o.kind !== "walkon" && CG.Recruiting.lateSigning(c.month)) actions += `<button class="btn primary small" data-sign>Sign ✍️</button>`;
     }
     if (o.status === "signed") actions = `<span class="tag commit">SIGNED</span>`;
     return `<div class="offer-card ${o.status}" style="--team:${s.color}">
@@ -49,7 +50,7 @@ window.CG = window.CG || {};
         <div class="panel-head"><h3>Offers <span class="muted">${active.length}</span></h3></div>
         ${c.signed ? `<div class="callout">You signed with <b>${esc(CG.UI.schoolById(c.signed.schoolId).name)}</b>. It's binding.</div>`
           : c.committed ? `<div class="callout">You're committed to <b>${esc(CG.UI.schoolById(c.committed.schoolId).name)}</b>. A verbal commitment isn't binding until you sign.</div>`
-          : `<p class="hint">Commit any time you have an offer. You can sign during the early signing period (${esc(CG.CALENDAR[CG.KEY_DATES.earlySigning].month)}, or ${esc(CG.CALENDAR[CG.KEY_DATES.earlySigningFootball].month)} for football) or on National Signing Day in February. Some offers come with a deadline: commit by then or they go to someone else. Partial offers can grow if you keep getting better.</p>`}
+          : `<p class="hint">Commit any time you have an offer. You can sign during the early signing period (${esc(CG.CALENDAR[CG.KEY_DATES.earlySigning].month)}, or ${esc(CG.CALENDAR[CG.KEY_DATES.earlySigningFootball].month)} for football) or on National Signing Day in February. The signing period stays open through April. Some offers come with a deadline: commit by then or they go to someone else. Partial offers can grow if you keep getting better.</p>`}
         <div class="offer-list">${active.map((o) => card(c, o)).join("") || `<p class="empty">No offers yet. Play well, get on coaches' radar with camps, showcases and film, and keep your grades up.</p>`}</div>
         <div class="panel-head"><h3>Most interested schools</h3></div>
         <div class="interest-cols">${top}</div>
@@ -65,6 +66,11 @@ window.CG = window.CG || {};
       CG.Game.save();
       CG.UI.modal(`<div class="commit-pop" style="--team:${s.color}">${CG.UI.logoHTML(s, 120)}<h3>Committed!</h3><p>${esc(c.player.firstName)} ${esc(c.player.lastName)} commits to <b>${esc(s.name)}</b>.</p><button class="btn primary" data-close>Let's go</button></div>`, { team: s.color });
       CG.UI.onModalClose(() => CG.Game.renderTab());
+    }));
+    pane.querySelectorAll("[data-sign]").forEach((b) => b.addEventListener("click", () => {
+      c.pending = { type: "signing", month: c.month, national: false, late: true };
+      CG.Game.save();
+      CG.UI.show("signing");
     }));
     const dc = pane.querySelector("[data-decommit]");
     if (dc) dc.addEventListener("click", () => {

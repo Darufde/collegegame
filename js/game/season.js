@@ -95,11 +95,14 @@ CG.Season = (function () {
   const higherIsBetter = (unit) => unit === "ft" || unit === "pts";
 
   function fmtMark(val, unit) {
+    // Round first, then split, so 119.96 s shows as 2:00.0 (not 1:60.0) and 17.97 ft as 18' 0".
     if (unit === "t") {
-      const m = Math.floor(val / 60), s = val - m * 60;
-      return m ? `${m}:${s.toFixed(val >= 600 ? 0 : 1).padStart(val >= 600 ? 2 : 4, "0")}` : s.toFixed(2);
+      if (val < 60) return val.toFixed(2);
+      const dp = val >= 600 ? 0 : 1, k = Math.pow(10, dp), r = Math.round(val * k) / k;
+      const m = Math.floor(r / 60), s = r - m * 60;
+      return `${m}:${s.toFixed(dp).padStart(dp ? 4 : 2, "0")}`;
     }
-    if (unit === "ft") { const ft = Math.floor(val); return `${ft}' ${Math.round((val - ft) * 12)}"`; }
+    if (unit === "ft") { const inches = Math.round(val * 12); return `${Math.floor(inches / 12)}' ${inches % 12}"`; }
     if (unit === "s") return val.toFixed(2);
     return String(val);
   }

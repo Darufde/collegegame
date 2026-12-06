@@ -952,6 +952,20 @@ window.CG = window.CG || {};
     const wide = q(".nsd-wide"), docShot = q(".nsd-docshot");
     const stinger = q(".nsd-stinger"), stPanels = [...stinger.querySelectorAll("i")], stLogo = q(".nsd-st-logo");
     const l3s = [...root.querySelectorAll(".nsd-l3")];
+    // Shrink any lower-third line that runs past its banner (long names, long school names).
+    // Sizes stay in cqw so the graphics scale with the player.
+    const fitL3 = () => {
+      const w = root.clientWidth;
+      if (!w) return;
+      for (const box of l3s) {
+        for (const el of box.querySelectorAll(".l3-name, .l3-sub")) {
+          let fs = parseFloat(getComputedStyle(el).fontSize) / w * 100, guard = 0;
+          while (box.scrollWidth > box.clientWidth + 1 && guard++ < 30) { fs *= 0.94; el.style.fontSize = fs.toFixed(3) + "cqw"; }
+        }
+      }
+    };
+    fitL3();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitL3, () => {});
     const after = container.querySelector(".nsd-after");
     const canvas = q(".nsd-confetti"), ctx = canvas.getContext("2d");
     const confColors = [o.team, o.team2, "#ffffff", o.team, "#ffd34d"];
@@ -1256,7 +1270,7 @@ window.CG = window.CG || {};
       hs1, hs2, cloth: shade(hs1, -0.45), team, team2, year: date.year, classYear: CG.CLASS_YEAR,
       school: s, capSchools, chosen, fake,
       sportName: sport.name, sportLong, offerLabel: offer.label, offerShort, award, docTitle, fine,
-      eventName: opts.national ? "National Signing Day" : "Early Signing Period",
+      eventName: opts.national ? "National Signing Day" : opts.late ? "Signing Day" : "Early Signing Period",
       dateLong: date.long, dateShort: date.short,
       adName: `${adFirst}. ${LAST[Math.floor(R() * LAST.length)]}`, adDate: `${date.jm + 1 === 1 ? 12 : date.jm}/${Math.min(28, date.day + 9)}/${String(date.jm === 0 ? date.year - 1 : date.year).slice(2)}`,
       ticker,
@@ -1264,7 +1278,7 @@ window.CG = window.CG || {};
   }
 
   CG.SigningDay = {
-    // opts: { career, offer, school, decoys: [school, school], national, month }
+    // opts: { career, offer, school, decoys: [school, school], national, late, month }
     play(container, opts, onDone) { return play(container, info(opts), onDone); },
     portrait,
     END,

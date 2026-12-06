@@ -14,18 +14,23 @@ window.CG = window.CG || {};
   function advice(c) {
     const tips = [];
     const sat = c.satBest;
+    const listOpen = c.month <= K().regularDeadline && !c.signed; // still building a list
     if (!sat) tips.push(c.month <= 16 ? "You haven't taken the SAT. Many schools are test-optional, but a good score helps a lot, especially for merit aid." : "You're applying test-optional. That's fine for most schools.");
     else if (sat >= 1450) tips.push(`A ${sat} SAT puts the most selective schools in play.`);
     else if (sat < 1000) tips.push(`Your ${sat} SAT is on the low side. Lean on schools where it's in their middle range, or go test-optional.`);
     if (c.gpa >= 3.8) tips.push(`A ${c.gpa.toFixed(2)} GPA is excellent. Don't be afraid of reach schools.`);
     else if (c.gpa < 2.5) tips.push(`With a ${c.gpa.toFixed(2)} GPA, make sure you have several real safeties. Open-admission and high-acceptance schools are your friends.`);
-    if (c.essay < 0.3) tips.push("Your essay needs work. Spend a month or two on it before deadlines.");
-    if (c.activities < 0.3) tips.push("Clubs and volunteering would strengthen your application.");
+    if (listOpen && c.essay < 0.3) tips.push("Your essay needs work. Spend a month or two on it before deadlines.");
+    if (listOpen && c.activities < 0.3) tips.push("Clubs and volunteering would strengthen your application.");
     const cats = c.apps.filter((a) => a.status !== "withdrawn").map((a) => CG.Academics.category(a.chance || 0).key);
-    if (c.apps.length && !cats.includes("safety")) tips.push("You have no safety schools on your list. Add at least two.");
-    if (c.apps.length >= 3 && !cats.includes("reach") && !cats.includes("long")) tips.push("No reaches? Take a shot at one or two dream schools.");
+    if (listOpen && c.apps.length && !cats.includes("safety")) tips.push("You have no safety schools on your list. Add at least two.");
+    if (listOpen && c.apps.length >= 3 && !cats.includes("reach") && !cats.includes("long")) tips.push("No reaches? Take a shot at one or two dream schools.");
+    const walkons = c.offers.filter((o) => o.kind === "walkon" && o.status === "active" && !c.apps.some((a) => a.schoolId === o.schoolId));
+    if (listOpen && walkons.length) tips.push(`${CG.UI.schoolById(walkons[0].schoolId).name} offered you a walk-on spot. You still have to apply and get in, so put it on your list.`);
     if (c.committed && !c.signed) tips.push(`You're committed to ${CG.UI.schoolById(c.committed.schoolId).name}. Once you sign, the athletic department handles your admission. Apply elsewhere too in case things change.`);
-    tips.push("A good list: 2–3 safeties, 3–5 targets, 2–4 reaches. Only one Early Decision, and it's binding.");
+    if (listOpen) tips.push("A good list: 2–3 safeties, 3–5 targets, 2–4 reaches. Only one Early Decision, and it's binding.");
+    else if (!c.signed) tips.push(!c.apps.length ? "Deadlines have passed. If nothing else works out, some schools near home still take rolling applications."
+      : c.month <= K().regularDecisions ? "Your applications are in. Regular Decision results arrive at the end of March." : "Compare your offers and acceptances. Decision Day is May 1.");
     return tips;
   }
 
@@ -33,7 +38,8 @@ window.CG = window.CG || {};
     const used = new Set(c.apps.map((a) => a.schoolId));
     const scored = window.SCHOOLS.filter((s) => !used.has(s.id)).map((s) => {
       const p = CG.Academics.chance(c, s, { plan: "RD", major: c.player.major });
-      return { s, p, score: (c.board.includes(s.id) ? 30 : 0) + CG.Recruiting.proximity(c, s) * 1.5 + (1 - (s.admitRate || 1)) * 12 - Math.abs(p - 0.55) * 20 };
+      const offered = c.offers.some((o) => o.schoolId === s.id && o.status === "active");
+      return { s, p, score: (offered ? 60 : 0) + (c.board.includes(s.id) ? 30 : 0) + CG.Recruiting.proximity(c, s) * 1.5 + (1 - (s.admitRate || 1)) * 12 - Math.abs(p - 0.55) * 20 };
     }).sort((a, b) => b.score - a.score);
     const pick = (key, n) => scored.filter((x) => CG.Academics.category(x.p).key === key).slice(0, n);
     return [...pick("reach", 3), ...pick("target", 4), ...pick("safety", 3)];

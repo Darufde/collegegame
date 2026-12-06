@@ -92,13 +92,13 @@ CG.Career = (function () {
       }
     },
     sat: {
-      label: "Take the SAT", icon: "✏️", target: null,
+      label: "Take the SAT", icon: "✏️", target: null, once: true,
       desc: "Sit for the SAT this month. Colleges see your best score.",
       ok: (c) => CG.SAT_MONTHS.includes(cal(c).m) && c.month <= 16,
       run(c) { const s = CG.Academics.takeSAT(c); c.energy -= 4; return `SAT score: ${s}${s === c.satBest ? " (new best!)" : ` (best ${c.satBest})`}.`; }
     },
     film: {
-      label: "Send highlight film", icon: "🎬", target: null,
+      label: "Send highlight film", icon: "🎬", target: null, once: true,
       desc: "Cut a highlight tape and email it to every coach on your Top 25.",
       ok: (c) => isAthlete(c) && Object.values(c.seasons).some((s) => s.games.length),
       run(c, t, ctx) {
@@ -109,7 +109,7 @@ CG.Career = (function () {
       }
     },
     showcase: {
-      label: "Showcase / club event", icon: "🏟️", target: null,
+      label: "Showcase / club event", icon: "🏟️", target: null, once: true,
       desc: "Play in a showcase, combine, AAU or club tournament in front of lots of college coaches.",
       ok: (c) => isAthlete(c) && !inSeason(primary(c).sport, c.month) && c.month <= 15,
       run(c, t, ctx) {
@@ -177,8 +177,10 @@ CG.Career = (function () {
     }
   };
 
+  // Actions you can take this month. One that needs a school only shows if some school qualifies.
   function available(c) {
-    return Object.entries(ACTIONS).filter(([, a]) => a.ok(c)).map(([id, a]) => ({ id, ...a }));
+    const hasTarget = (a) => !a.target || a.target === "athletic" || a.target === "academic" || targetsFor(c, a.target).length > 0;
+    return Object.entries(ACTIONS).filter(([, a]) => a.ok(c) && hasTarget(a)).map(([id, a]) => ({ id, ...a }));
   }
 
   // Schools you can pick as a target for an action.
@@ -211,10 +213,14 @@ CG.Career = (function () {
     const info = cal(c);
     const recap = { month: c.month, label: `${info.month} ${info.year}`, grade: info.grade, lines: [], games: [], offers: [], pulled: [], decisions: [], apps: [] };
 
-    // 1. Your actions.
+    // 1. Your actions. Some only count once a month, and you can't take two official visits to one school.
+    const done = new Set();
     for (const act of c.actions) {
       const a = ACTIONS[act.id];
       if (!a || !a.ok(c)) continue;
+      if (a.once && done.has(act.id)) continue;
+      if (act.id === "official" && c.officialVisits.includes(act.target)) continue;
+      done.add(act.id);
       recap.lines.push({ icon: a.icon, text: a.run(c, act.target, ctx) });
     }
     c.player.attrs = Object.fromEntries(Object.entries(c.player.attrs).map(([k, v]) => [k, clamp(v, CG.ATTR_MIN, CG.ATTR_MAX)]));
@@ -260,8 +266,9 @@ CG.Career = (function () {
     // 7. Signing day?
     const signable = CG.Recruiting.signable(c);
     if (signable.length) {
-      const national = c.month === CG.KEY_DATES.nationalSigning;
-      c.pending = { type: "signing", month: c.month, national };
+      const national = c.month === CG.KEY_DATES.nationalSigning, late = CG.Recruiting.lateSigning(c.month);
+      // After Signing Day, only a new offer brings the signing screen back (you can also sign from the Offers tab).
+      if (!late || signable.some((o) => o.month === c.month)) c.pending = { type: "signing", month: c.month, national, late };
     }
 
     // 8. Reminders for next month.
@@ -269,10 +276,10 @@ CG.Career = (function () {
     if (next === CG.KEY_DATES.counselor) CG.Recruiting.addInbox(c, { kind: "info", title: "Your counselor wants to meet", body: "Senior year is here. Open the Counselor tab to build your college list." });
     if (next === CG.KEY_DATES.earlyDeadline) CG.Recruiting.addInbox(c, { kind: "info", title: "Early deadlines: November 1", body: "ED and EA applications on your list go out at the end of October." });
     if (next === CG.KEY_DATES.regularDeadline) CG.Recruiting.addInbox(c, { kind: "info", title: "Regular deadlines: January 1", body: "Every application still on your list goes out at the end of December." });
-    for (const s of c.player.sports) {
-      if (CG.Recruiting.signingMonths(s.sport).includes(next) && !c.signed && c.offers.some((o) => o.status === "active" && o.kind !== "walkon"))
-        CG.Recruiting.addInbox(c, { kind: "info", title: next === CG.KEY_DATES.nationalSigning ? "National Signing Day is this month" : "Early signing period is this month", body: "If you're ready, you can sign with a school that offered you." });
-    }
+    // One reminder, even if two of your sports share the signing month.
+    const signNext = c.player.sports.some((s) => CG.Recruiting.signingMonths(s.sport).includes(next));
+    if (signNext && !c.signed && c.offers.some((o) => o.status === "active" && o.kind !== "walkon"))
+      CG.Recruiting.addInbox(c, { kind: "info", title: next === CG.KEY_DATES.nationalSigning ? "National Signing Day is this month" : "Early signing period is this month", body: "If you're ready, you can sign with a school that offered you." });
 
     c.energy = clamp(c.energy + 18, 0, 100);
     c.actions = [];

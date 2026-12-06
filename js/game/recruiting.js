@@ -178,8 +178,8 @@ CG.Recruiting = (function () {
         if (!meetsFloor(career, school)) v = Math.min(v, 45);
         map[id] = Math.round(v * 10) / 10;
 
-        // Offers.
-        if (career.signed) continue;
+        // Offers (none once you've signed, or in the last month before Decision Day).
+        if (career.signed || month >= CG.KEY_DATES.decisionDay) continue;
         const already = career.offers.some((o) => o.schoolId === id && o.sport === sport);
         if (already || offersThisMonth >= cap) continue;
         // D1 staffs offer early; D2 staffs mostly wait to see who D1 passes on, then move the summer before senior year.
@@ -319,10 +319,13 @@ CG.Recruiting = (function () {
       : [CG.KEY_DATES.earlySigning, CG.KEY_DATES.nationalSigning];
   }
 
+  // After National Signing Day the regular signing period stays open through April.
+  const lateSigning = (month) => month > CG.KEY_DATES.nationalSigning && month <= CG.KEY_DATES.decisionDay;
+
   // Is this a month where you can sign? Returns the signable offers.
   function signable(career) {
     if (career.signed) return [];
-    return career.offers.filter((o) => o.status === "active" && o.kind !== "walkon" && signingMonths(o.sport).includes(career.month));
+    return career.offers.filter((o) => o.status === "active" && o.kind !== "walkon" && (signingMonths(o.sport).includes(career.month) || lateSigning(career.month)));
   }
 
   function sign(career, offer) {
@@ -354,6 +357,6 @@ CG.Recruiting = (function () {
   }
 
   return { team, sponsors, strength, need, fit, effRating, init, monthUpdate, bestSport, offersFrom, commit, decommit,
-    signable, sign, signingMonths, defaultBoard, academicFloor, meetsFloor, gradeCheck, addInbox, isIvy, isAcademy, proximity,
+    signable, sign, signingMonths, lateSigning, defaultBoard, academicFloor, meetsFloor, gradeCheck, addInbox, isIvy, isAcademy, proximity,
     headcount, rosterNeed, needLabel, minGPA, division };
 })();

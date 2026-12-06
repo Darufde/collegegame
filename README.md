@@ -22,14 +22,14 @@ Careers are saved in your browser (localStorage).
    - Keep improving and a partial offer can grow. Slip and a school may re-evaluate and pull it.
    - You need a 2.3 GPA for D1 and 2.2 for D2 by signing time.
 6. **Counselor.** Build a college list with your counselor (reaches, targets and safeties) and apply Early Decision, Early Action or Regular Decision. Admissions use real admit rates and test scores.
-7. **Signing Day.** The early signing period (December) or National Signing Day (February) is staged as a live TV broadcast:
+7. **Signing Day.** The early signing period (November, or December for football) or National Signing Day (February) is staged as a live TV broadcast. The signing period stays open through April, so you can also sign later from the Offers tab:
    - a cap fake-out;
    - the right cap on your head;
    - the letter signed in a close-up;
    - a final "OFFICIAL" graphic.
 
    You, and your parents beside you, are drawn from the look you picked.
-8. **Decision Day.** Compare everywhere you can go on what you'd pay (sticker price minus athletic and merit aid), pick your school and major, and see where your career ended up.
+8. **Decision Day.** Compare everywhere you can go on what you'd pay (sticker price minus athletic and merit aid), pick your school and major, and see where your career ended up. A scholarship offer you never signed is still on the table here.
 
 ## Files
 

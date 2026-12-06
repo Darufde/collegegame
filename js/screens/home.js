@@ -34,6 +34,8 @@ window.CG = window.CG || {};
       if (sm[0] === c.month) items.push(`<li>✍️ <b>Early signing period</b> for ${esc(CG.SPORTS[s.sport].name)}.</li>`);
       if (sm[1] === c.month) items.push(`<li>✍️ <b>National Signing Day</b> for ${esc(CG.SPORTS[s.sport].name)}.</li>`);
     }
+    if (CG.Recruiting.lateSigning(c.month) && !c.signed && c.offers.some((o) => o.status === "active" && o.kind !== "walkon"))
+      items.push(`<li>✍️ The signing period is open through April. You can sign any offer from the <b>Offers</b> tab.</li>`);
     if (c.energy < 35) items.push(`<li class="warn">😮‍💨 You're running on empty. Low energy hurts games, grades and raises injury risk.</li>`);
     if (c.gpa < 2.3 && CG.Career.isAthlete(c)) items.push(`<li class="warn">📉 Your GPA is below ${c.gpa < 2.2 ? "the NCAA minimums (2.3 for D1, 2.2 for D2)" : "the NCAA's 2.3 D1 minimum (D2 needs 2.2)"}. Offers can get pulled at signing time.</li>`);
     const due = c.offers.filter((o) => o.status === "active" && o.expires != null && !(c.committed && c.committed.schoolId === o.schoolId && c.committed.sport === o.sport));
@@ -61,6 +63,11 @@ window.CG = window.CG || {};
     const n = CG.Career.slots(c);
     const avail = CG.Career.available(c);
     c.actions = c.actions.filter((a) => avail.some((x) => x.id === a.id)).slice(0, n);
+    // A school you've since dropped from your board can't stay the target.
+    for (const a of c.actions) {
+      const t = CG.Career.ACTIONS[a.id].target;
+      if (t && t !== "athletic" && t !== "academic" && !CG.Career.targetsFor(c, t).includes(a.target)) a.target = CG.Career.defaultTarget(c, t);
+    }
     const slotsHtml = [];
     for (let i = 0; i < n; i++) {
       const a = c.actions[i];
@@ -79,7 +86,7 @@ window.CG = window.CG || {};
             <div class="panel-head"><h3>Plan your month</h3><span class="muted">${n} actions${n === 3 ? " (summer bonus)" : ""}</span></div>
             <div class="slots">${slotsHtml.join("")}</div>
             <div class="action-grid">
-              ${avail.map((a) => `<button class="action-card" data-add="${a.id}" ${full ? "disabled" : ""}>
+              ${avail.map((a) => `<button class="action-card" data-add="${a.id}" ${full || (a.once && c.actions.some((x) => x.id === a.id)) ? "disabled" : ""}>
                 <span class="a-icon">${a.icon}</span><b>${esc(a.label)}</b><small>${esc(a.desc)}</small></button>`).join("")}
             </div>
           </section>

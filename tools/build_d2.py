@@ -230,6 +230,7 @@ NAME_FIX = {
     "Montana St. Billings": "Montana State Billings", "St. Leo": "Saint Leo", "St. Anselm": "Saint Anselm",
     "St. Michael's": "Saint Michael's", "Dominican (Cal.)": "Dominican (CA)", "Emmanuel (Ga.)": "Emmanuel (GA)",
     "Union (Tenn.)": "Union (TN)", "Metro State": "MSU Denver", "Colo-Springs": "UCCS", "Mo.-St. Louis": "Missouri-St. Louis",
+    "Arkansas - Fort Smith": "Arkansas-Fort Smith", "Illinois- Springfield": "Illinois Springfield",
 }
 
 

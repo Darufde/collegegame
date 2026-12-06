@@ -25,12 +25,12 @@ window.CG = window.CG || {};
   function renderSigning() {
     const c = CG.Game.get();
     const offers = CG.Recruiting.signable(Object.assign({}, c, { month: c.pending.month }));
-    const national = c.pending.national;
+    const { national, late } = c.pending;
     const committed = c.committed && offers.find((o) => o.schoolId === c.committed.schoolId && o.sport === c.committed.sport);
     const p = c.player;
     $("ceremony").innerHTML = `
       <div class="sign-choose">
-        <div class="menu-kicker">${national ? "National Signing Day" : "Early Signing Period"} · ${esc(CG.CALENDAR[c.pending.month].month)} ${CG.CALENDAR[c.pending.month].year}</div>
+        <div class="menu-kicker">${national ? "National Signing Day" : late ? "Signing Period" : "Early Signing Period"} · ${esc(CG.CALENDAR[c.pending.month].month)} ${CG.CALENDAR[c.pending.month].year}</div>
         <h2 class="cer-title">Time to make it official</h2>
         <p class="muted">${committed ? `You're committed to <b>${esc(CG.UI.schoolById(committed.schoolId).name)}</b>. Sign your letter, or pick a different school.` : `You have ${offers.length} offer${offers.length > 1 ? "s" : ""} you can sign. Pick one, or wait.`}</p>
         <div class="sign-options">${offers.map((o, i) => {
@@ -40,7 +40,7 @@ window.CG = window.CG || {};
             ${CG.UI.logoHTML(s, 72)}<b>${esc(s.name)}</b><small>${esc(CG.SPORTS[o.sport].name)} · ${esc(o.label)}</small><small>Net ≈ ${CG.fmtMoney(cost.net)}/yr</small>
             ${o === committed ? `<span class="tag commit">Committed</span>` : ""}</button>`;
         }).join("")}</div>
-        <button class="btn ghost" id="sign-wait">${national ? "Don't sign: apply to colleges / walk on" : "Wait for National Signing Day"}</button>
+        <button class="btn ghost" id="sign-wait">${late ? "Not now" : national ? "Don't sign yet: the signing period runs through April" : "Wait for National Signing Day"}</button>
       </div>`;
     $("ceremony").querySelectorAll(".sign-option").forEach((b) => b.addEventListener("click", () => {
       const o = offers[Number(b.dataset.i)];
@@ -73,7 +73,7 @@ window.CG = window.CG || {};
   function signingCeremony(c, offer, others) {
     const s = CG.UI.schoolById(offer.schoolId);
     const decoys = finalists(c, offer, others);
-    const { national, month } = c.pending;
+    const { national, late, month } = c.pending;
     const shown = Object.assign({}, offer);
     // It's official in the save before the show starts.
     CG.Recruiting.sign(c, offer);
@@ -81,24 +81,31 @@ window.CG = window.CG || {};
     else { const a = c.apps.find((x) => x.schoolId === s.id); a.status = "accepted"; a.athletic = true; }
     c.pending = null;
     CG.Game.save();
-    CG.SigningDay.play($("ceremony"), { career: c, offer: shown, school: s, decoys, national, month }, () => CG.UI.show("career"));
+    CG.SigningDay.play($("ceremony"), { career: c, offer: shown, school: s, decoys, national, late, month }, () => CG.UI.show("career"));
   }
 
   // ---------- Decision Day ----------
+  // A scholarship offer you never signed still stands: you can sign it on Decision Day and the
+  // athletic department handles admission, so it counts even without an application.
+  const openOffer = (c, id) => c.offers.find((o) => o.schoolId === id && o.status === "active" && o.kind !== "walkon");
+
   function options(c) {
     const out = [];
     const primary = CG.Career.isAthlete(c) ? CG.Career.primary(c) : null;
-    for (const a of c.apps) {
-      if (a.status !== "accepted") continue;
-      const s = CG.UI.schoolById(a.schoolId);
+    const ids = c.apps.filter((a) => a.status === "accepted").map((a) => a.schoolId);
+    if (!c.signed) for (const o of c.offers) if (o.status === "active" && o.kind !== "walkon" && !ids.includes(o.schoolId)) ids.push(o.schoolId);
+    for (const id of ids) {
+      const s = CG.UI.schoolById(id), a = c.apps.find((x) => x.schoolId === id && x.status === "accepted") || null;
+      const offer = !c.signed && openOffer(c, id);
       let role = "student", roleLabel = "Student";
       if (c.signed && c.signed.schoolId === s.id) { role = "signed"; roleLabel = `${CG.SPORTS[c.signed.sport].name} · ${c.signed.label}`; }
+      else if (offer) { role = "offer"; roleLabel = `${CG.SPORTS[offer.sport].name} · ${offer.label} (sign today)`; }
       else if (primary && CG.Recruiting.sponsors(s, primary.sport, c.player.gender)) {
         const walk = c.offers.find((o) => o.schoolId === s.id && o.kind === "walkon" && o.status === "active");
         const interest = (c.interest[primary.sport] || {})[s.id] || 0;
         if (walk || interest >= 50) { role = "walkon"; roleLabel = `${CG.SPORTS[primary.sport].name} preferred walk-on`; }
       }
-      out.push({ s, app: a, role, roleLabel, cost: CG.Academics.cost(c, s) });
+      out.push({ s, app: a, role, roleLabel, offer: offer || null, cost: CG.Academics.cost(c, s) });
     }
     return out;
   }
@@ -128,7 +135,7 @@ window.CG = window.CG || {};
             <input type="radio" name="dec" value="${i}" ${i === 0 ? "checked" : ""}>
             ${CG.UI.logoHTML(o.s, 80)}
             <b>${esc(o.s.name)}</b><small>${esc(o.s.city)}, ${esc(o.s.state)} · ${esc(o.s.confShort)}</small>
-            <span class="tag ${o.role === "signed" ? "commit" : o.role === "walkon" ? "offer" : ""}">${esc(o.roleLabel)}</span>
+            <span class="tag ${o.role === "signed" ? "commit" : o.role === "walkon" || o.role === "offer" ? "offer" : ""}">${esc(o.roleLabel)}</span>
             <dl><dt>Sticker</dt><dd>${CG.fmtMoney(o.cost.sticker)}</dd>
               ${o.cost.athletic ? `<dt>Athletic aid</dt><dd>−${CG.fmtMoney(o.cost.athletic)}</dd>` : ""}
               ${o.cost.merit ? `<dt>Merit aid</dt><dd>−${CG.fmtMoney(o.cost.merit)}</dd>` : ""}
@@ -140,6 +147,13 @@ window.CG = window.CG || {};
       </div>`;
     $("dec-go").addEventListener("click", () => {
       const o = opts[Number(document.querySelector('input[name="dec"]:checked').value)];
+      if (o.role === "offer") {
+        // Signing the standing offer makes it official.
+        CG.Recruiting.sign(c, o.offer);
+        o.role = "signed";
+        o.roleLabel = `${CG.SPORTS[o.offer.sport].name} · ${o.offer.label}`;
+        if (!c.apps.some((a) => a.schoolId === o.s.id)) c.apps.push({ schoolId: o.s.id, plan: "Athletic", origPlan: "Athletic", major: c.player.major, status: "accepted", athletic: true });
+      }
       c.finished = { schoolId: o.s.id, major: $("dec-major").value, role: o.role, roleLabel: o.roleLabel, net: o.cost.net,
         sport: o.role === "signed" ? c.signed.sport : o.role === "walkon" ? CG.Career.primary(c).sport : null };
       c.pending = null;
